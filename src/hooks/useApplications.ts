@@ -9,18 +9,25 @@ import { loadApplications, saveApplications } from "../utils/applicationStorage"
 
 /**
  * Holds the list of applications and saves it after every change.
- * isSaved is false when the browser refused to store the list.
+ * isSaved is false when the list could not be stored safely.
  */
 export function useApplications() {
-    const [{ applications, isSaved }, setState] = useState(() => {
+    const [{ applications, canSave, isSaved }, setState] = useState(() => {
         const loaded = loadApplications([]);
 
-        // Saving straight away shows whether storage works at all.
-        return { applications: loaded, isSaved: saveApplications(loaded) };
+        return {
+            ...loaded,
+            // Saving straight away shows whether storage works at all.
+            isSaved: loaded.canSave && saveApplications(loaded.applications),
+        };
     });
 
     function changeApplications(next: Application[]) {
-        setState({ applications: next, isSaved: saveApplications(next) });
+        setState({
+            applications: next,
+            canSave,
+            isSaved: canSave && saveApplications(next),
+        });
     }
 
     const withoutSamples = applications.filter(

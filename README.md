@@ -57,11 +57,13 @@ There is no server and no database. Everything is saved in your browser's
 | Name | What it holds |
 | --- | --- |
 | `career-circus-applications-v1` | Your applications |
+| `career-circus-unreadable-v1` | A backup of saved data the app could not read, if there is any |
 | `career-circus-preferences` | Which sections are shown, and the default one |
 | `career-circus-theme` | Light or dark mode |
 | `career-circus-view` | List or grid view |
 
-Each application is checked when it is loaded. Spreadsheets are read inside the
+Each application is checked when it is loaded. Anything that cannot be read is
+set aside, and the app offers it as a download. Spreadsheets are read inside the
 browser and are never uploaded. The page does load its fonts from Google Fonts.
 
 ## Limits

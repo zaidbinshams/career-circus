@@ -36,6 +36,7 @@ import Modal from "./components/Modal";
 import PreferencesDialog from "./components/PreferencesDialog";
 import SectionMetrics from "./components/SectionMetrics";
 import ThemeSwitch, { type ThemeMode } from "./components/ThemeSwitch";
+import UnreadableNotice from "./components/UnreadableNotice";
 
 import "./App.css";
 
@@ -260,6 +261,8 @@ function App() {
             )}
           </div>
         </header>
+
+        <UnreadableNotice />
 
         {hasSamples && (
           <div className="sample-notice">

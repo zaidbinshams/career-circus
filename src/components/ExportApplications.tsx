@@ -16,6 +16,7 @@ import {
     buildApplicationsCsv,
     createApplicationsWorkbook,
 } from "../utils/applicationExport";
+import { downloadFile } from "../utils/downloadFile";
 
 import "./ExportApplications.css";
 
@@ -43,23 +44,6 @@ function dateStamp(): string {
     const day = String(date.getDate()).padStart(2, "0");
 
     return `${year}-${month}-${day}`;
-}
-
-function downloadBlob(blob: Blob, filename: string): void {
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-
-    anchor.href = url;
-    anchor.download = filename;
-    anchor.style.display = "none";
-
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-
-    window.setTimeout(() => {
-        URL.revokeObjectURL(url);
-    }, 1000);
 }
 
 function ExportApplications({
@@ -122,7 +106,7 @@ function ExportApplications({
                 type: "text/csv;charset=utf-8;",
             });
 
-            downloadBlob(blob, `${filenameBase}.csv`);
+            downloadFile(blob, `${filenameBase}.csv`);
 
             setFeedback(
                 `CSV export prepared with ${selectedCount} application${selectedCount === 1 ? "" : "s"}.`,
@@ -152,7 +136,7 @@ function ExportApplications({
                 type: XLSX_MIME_TYPE,
             });
 
-            downloadBlob(blob, `${filenameBase}.xlsx`);
+            downloadFile(blob, `${filenameBase}.xlsx`);
 
             setFeedback(
                 `Excel export prepared with ${selectedCount} application${selectedCount === 1 ? "" : "s"}.`,

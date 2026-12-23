@@ -75,11 +75,6 @@ function DistributionCard({
         0,
     );
 
-    const maximum = Math.max(
-        1,
-        ...items.map((item) => item.count),
-    );
-
     return (
         <section className="analytics-card">
             <header className="analytics-card-heading">
@@ -127,10 +122,7 @@ function DistributionCard({
                             >
                                 <div
                                     className="analytics-bar-fill"
-                                    style={{
-                                        width: `${(item.count / maximum) * 100
-                                            }%`,
-                                    }}
+                                    style={{ width: `${item.percentage}%` }}
                                 />
                             </div>
                         </div>

@@ -24,7 +24,7 @@ describe("sample applications", () => {
             getItem: () => JSON.stringify(samples),
         });
 
-        expect(loadApplications([])).toEqual(samples);
+        expect(loadApplications([]).applications).toEqual(samples);
     });
 
     it("can be removed without touching real entries", () => {

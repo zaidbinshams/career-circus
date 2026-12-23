@@ -1419,7 +1419,8 @@ select:focus-visible {
 
 /* Sample data */
 
-.sample-notice {
+.sample-notice,
+.backup-notice {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1435,8 +1436,21 @@ select:focus-visible {
   line-height: 1.6;
 }
 
-.sample-notice p {
+.sample-notice p,
+.backup-notice p {
   margin: 0;
+}
+
+.backup-notice {
+  border: 1px solid var(--cc-error-text);
+  background: var(--cc-error-bg);
+  color: var(--cc-error-text);
+}
+
+.backup-notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .sample-badge {

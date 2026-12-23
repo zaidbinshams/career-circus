@@ -3,6 +3,9 @@ import { validateApplicationDraft } from "./applicationValidation";
 
 export const APPLICATIONS_STORAGE_KEY = "career-circus-applications-v1";
 
+/** Holds saved data that could not be read, so that it is never lost. */
+export const UNREADABLE_STORAGE_KEY = "career-circus-unreadable-v1";
+
 /**
  * IDs belonging to the fictional records previously used during development.
  * These are removed from existing browser storage without affecting
@@ -46,34 +49,120 @@ function isStoredApplication(value: unknown): value is Application {
     return validateApplicationDraft(draft).valid;
 }
 
-/**
- * Loads saved applications.
- *
- * Removes old development sample records while preserving
- * genuine user-created applications.
- */
-export function loadApplications(
-    initialApplications: Application[],
-): Application[] {
+function isDemoRecord(value: unknown): boolean {
+    return (
+        isRecord(value) &&
+        typeof value.id === "string" &&
+        DEMO_APPLICATION_IDS.has(value.id)
+    );
+}
+
+/** Returns the saved data that was set aside, oldest first. */
+export function readUnreadableBackup(): unknown[] {
+    let saved: string | null;
+
     try {
-        const stored = localStorage.getItem(APPLICATIONS_STORAGE_KEY);
-
-        if (stored === null) {
-            return initialApplications;
-        }
-
-        const parsed: unknown = JSON.parse(stored);
-
-        if (!Array.isArray(parsed)) {
-            return initialApplications;
-        }
-
-        return parsed
-            .filter(isStoredApplication)
-            .filter((application) => !DEMO_APPLICATION_IDS.has(application.id));
+        saved = localStorage.getItem(UNREADABLE_STORAGE_KEY);
     } catch {
-        return initialApplications;
+        return [];
     }
+
+    if (saved === null) return [];
+
+    try {
+        const parsed: unknown = JSON.parse(saved);
+
+        return Array.isArray(parsed) ? parsed : [parsed];
+    } catch {
+        return [saved];
+    }
+}
+
+/** Adds to the backup. Returns false if the browser could not store it. */
+function backUpUnreadable(values: unknown[]): boolean {
+    const backup = readUnreadableBackup();
+    const known = new Set(backup.map((value) => JSON.stringify(value)));
+
+    const added = values.filter((value) => !known.has(JSON.stringify(value)));
+
+    if (added.length === 0) return true;
+
+    try {
+        localStorage.setItem(
+            UNREADABLE_STORAGE_KEY,
+            JSON.stringify([...backup, ...added]),
+        );
+
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+export function deleteUnreadableBackup(): boolean {
+    try {
+        localStorage.removeItem(UNREADABLE_STORAGE_KEY);
+
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/** Separates the entries the app can use from the ones it cannot read. */
+function parseStored(stored: string): {
+    readable: Application[] | null;
+    unreadable: unknown[];
+} {
+    let parsed: unknown;
+
+    try {
+        parsed = JSON.parse(stored);
+    } catch {
+        // Nothing can be read, so keep the whole text.
+        return { readable: null, unreadable: [stored] };
+    }
+
+    if (!Array.isArray(parsed)) {
+        return { readable: null, unreadable: [parsed] };
+    }
+
+    const entries: unknown[] = parsed.filter((entry) => !isDemoRecord(entry));
+
+    return {
+        readable: entries.filter(isStoredApplication),
+        unreadable: entries.filter((entry) => !isStoredApplication(entry)),
+    };
+}
+
+/**
+ * Loads saved applications, without the old development sample records.
+ *
+ * Entries that cannot be read are copied to a backup first. If that fails,
+ * canSave is false: saving would erase the only copy of those entries.
+ */
+export function loadApplications(initialApplications: Application[]): {
+    applications: Application[];
+    canSave: boolean;
+} {
+    let stored: string | null;
+
+    try {
+        stored = localStorage.getItem(APPLICATIONS_STORAGE_KEY);
+    } catch {
+        return { applications: initialApplications, canSave: false };
+    }
+
+    if (stored === null) {
+        return { applications: initialApplications, canSave: true };
+    }
+
+    const { readable, unreadable } = parseStored(stored);
+
+    return {
+        applications: readable ?? initialApplications,
+        canSave: backUpUnreadable(unreadable),
+    };
 }
 
 /**

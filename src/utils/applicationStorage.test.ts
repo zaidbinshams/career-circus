@@ -11,8 +11,11 @@ import type { Application } from "../types/application";
 
 import {
     APPLICATIONS_STORAGE_KEY,
+    deleteUnreadableBackup,
     loadApplications,
+    readUnreadableBackup,
     saveApplications,
+    UNREADABLE_STORAGE_KEY,
 } from "./applicationStorage";
 
 const testApplication: Application = {
@@ -62,7 +65,7 @@ describe("application storage", () => {
     });
 
     it("returns initial data when no saved list exists", () => {
-        const result = loadApplications([testApplication]);
+        const result = loadApplications([testApplication]).applications;
 
         expect(result).toEqual([testApplication]);
     });
@@ -70,7 +73,7 @@ describe("application storage", () => {
     it("saves and reloads applications", () => {
         expect(saveApplications([testApplication])).toBe(true);
 
-        const result = loadApplications([]);
+        const result = loadApplications([]).applications;
 
         expect(result).toEqual([testApplication]);
     });
@@ -78,7 +81,7 @@ describe("application storage", () => {
     it("preserves an explicitly saved empty list", () => {
         expect(saveApplications([])).toBe(true);
 
-        const result = loadApplications([testApplication]);
+        const result = loadApplications([testApplication]).applications;
 
         expect(result).toEqual([]);
     });
@@ -94,7 +97,7 @@ describe("application storage", () => {
             ]),
         );
 
-        const result = loadApplications([]);
+        const result = loadApplications([]).applications;
 
         expect(result).toEqual([testApplication]);
     });
@@ -111,7 +114,7 @@ describe("application storage", () => {
             JSON.stringify([demoApplication, testApplication]),
         );
 
-        const result = loadApplications([]);
+        const result = loadApplications([]).applications;
 
         expect(result).toEqual([testApplication]);
     });
@@ -119,7 +122,7 @@ describe("application storage", () => {
     it("falls back to initial data when saved JSON is malformed", () => {
         storedValues.set(APPLICATIONS_STORAGE_KEY, "{invalid json");
 
-        const result = loadApplications([testApplication]);
+        const result = loadApplications([testApplication]).applications;
 
         expect(result).toEqual([testApplication]);
     });
@@ -135,5 +138,72 @@ describe("application storage", () => {
         });
 
         expect(saveApplications([testApplication])).toBe(false);
+    });
+
+    it("backs up only the entries it cannot read", () => {
+        const damaged = { companyName: "Damaged Co" };
+
+        storedValues.set(
+            APPLICATIONS_STORAGE_KEY,
+            JSON.stringify([
+                testApplication,
+                damaged,
+                { id: "sample-college-1" },
+            ]),
+        );
+
+        expect(loadApplications([])).toEqual({
+            applications: [testApplication],
+            canSave: true,
+        });
+        expect(readUnreadableBackup()).toEqual([damaged]);
+    });
+
+    it("backs up the whole text when the list is damaged", () => {
+        storedValues.set(APPLICATIONS_STORAGE_KEY, '[{"companyName":"Cut o');
+        loadApplications([]);
+
+        expect(readUnreadableBackup()).toEqual(['[{"companyName":"Cut o']);
+    });
+
+    it("adds to an earlier backup without repeating entries", () => {
+        const load = (entries: unknown[]) => {
+            storedValues.set(APPLICATIONS_STORAGE_KEY, JSON.stringify(entries));
+            loadApplications([]);
+        };
+
+        load([{ a: 1 }]);
+        load([{ a: 1 }, { b: 2 }]);
+
+        expect(readUnreadableBackup()).toEqual([{ a: 1 }, { b: 2 }]);
+    });
+
+    it("creates no backup when everything can be read", () => {
+        saveApplications([testApplication]);
+        loadApplications([]);
+
+        expect(storedValues.has(UNREADABLE_STORAGE_KEY)).toBe(false);
+    });
+
+    it("does not allow saving when the backup fails", () => {
+        vi.stubGlobal("localStorage", {
+            getItem: (key: string) =>
+                key === APPLICATIONS_STORAGE_KEY ? '[{"a":1}]' : null,
+            setItem() {
+                throw new Error("Storage full");
+            },
+        });
+
+        expect(loadApplications([])).toEqual({
+            applications: [],
+            canSave: false,
+        });
+    });
+
+    it("deletes the backup when asked", () => {
+        storedValues.set(UNREADABLE_STORAGE_KEY, "[1]");
+
+        expect(deleteUnreadableBackup()).toBe(true);
+        expect(readUnreadableBackup()).toEqual([]);
     });
 });
