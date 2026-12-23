@@ -73,6 +73,7 @@ import ExportApplications from "./components/ExportApplications";
 import AnalyticsDashboard from "./components/AnalyticsDashboard";
 import PayFilterFields from "./components/PayFilterFields";
 import Modal from "./components/Modal";
+import { StageProgress, StatusPill } from "./components/ApplicationProgress";
 
 import "./App.css";
 
@@ -235,7 +236,7 @@ function MetricCard({
   return (
     <article className="metric-card">
       <div className="metric-icon">
-        <Icon size={19} strokeWidth={1.8} />
+        <Icon size={18} strokeWidth={1.8} />
       </div>
       <div className="metric-content">
         <p>{label}</p>
@@ -281,7 +282,7 @@ function ApplicationActions({
         title="Edit application"
         onClick={() => onEdit(application)}
       >
-        <Pencil size={15} />
+        <Pencil size={16} />
       </button>
 
       <button
@@ -291,7 +292,7 @@ function ApplicationActions({
         title="Delete application"
         onClick={() => onDelete(application)}
       >
-        <Trash2 size={15} />
+        <Trash2 size={16} />
       </button>
     </div>
   );
@@ -315,6 +316,7 @@ function ApplicationCard({
             <SampleBadge application={application} />
           </h3>
           <p className="role-name">{application.role}</p>
+          <p className="role-name">{formatLabel(application.roleType)}</p>
         </div>
         <time className="added-date" dateTime={application.createdAt}>
           {formatDate(application.createdAt)}
@@ -322,15 +324,8 @@ function ApplicationCard({
       </div>
 
       <div className="card-tags">
-        <span className="type-pill">{formatLabel(application.roleType)}</span>
-        <span
-          className={`status-pill status-pill--${application.status ?? "unset"}`}
-        >
-          {formatLabel(application.status)}
-        </span>
-        <span className="stage-pill">
-          {formatLabel(application.reachedStage)}
-        </span>
+        <StatusPill status={application.status} />
+        <StageProgress application={application} />
       </div>
 
       <div className="card-compensation">
@@ -406,9 +401,9 @@ function App() {
   const [sortBy, setSortBy] = useState<SortOption>("date-desc");
   const [view, setView] = useState<ViewMode>(readSavedView);
 
-  // The table is too wide for a phone, so phones always use cards.
-  // Keep this width the same as the phone menu in App.css.
-  const isPhone = useMediaQuery("(max-width: 640px)");
+  // The table does not fit on narrow screens, so they always use cards.
+  // Keep this width the same as the "Filters" button in PayFilterFields.css.
+  const isNarrow = useMediaQuery("(max-width: 850px)");
 
   useEffect(() => {
     const saved = saveApplications(applications);
@@ -882,7 +877,7 @@ function App() {
                 type="button"
                 onClick={openAddForm}
               >
-                <Plus size={17} />
+                <Plus size={16} />
                 <span>Add application</span>
               </button>
             )}
@@ -957,7 +952,7 @@ function App() {
 
               <div className="toolbar">
                 <label className="search-field">
-                  <Search size={17} aria-hidden="true" />
+                  <Search size={16} aria-hidden="true" />
                   <span className="sr-only">
                     Search companies or roles
                   </span>
@@ -976,7 +971,7 @@ function App() {
                   aria-controls="filter-selects pay-filters"
                   onClick={() => setShowFilters((current) => !current)}
                 >
-                  <Filter size={15} aria-hidden="true" />
+                  <Filter size={16} aria-hidden="true" />
                   <span className="filter-toggle__label--wide">
                     Pay range
                     {activePayFilterCount > 0 && ` (${activePayFilterCount})`}
@@ -1061,7 +1056,7 @@ function App() {
 
                 <label className="select-field sort-field">
                   <SlidersHorizontal
-                    size={15}
+                    size={16}
                     aria-hidden="true"
                   />
                   <span className="sr-only">Sort applications</span>
@@ -1086,7 +1081,7 @@ function App() {
                   </select>
                 </label>
 
-                {!isPhone && (
+                {!isNarrow && (
                   <div
                     className="view-switch"
                     aria-label="Application view"
@@ -1099,7 +1094,7 @@ function App() {
                       aria-pressed={view === "list"}
                       onClick={() => changeView("list")}
                     >
-                      <List size={17} />
+                      <List size={16} />
                     </button>
 
                     <button
@@ -1131,7 +1126,7 @@ function App() {
               {filteredApplications.length === 0 ? (
                 <div className="empty-state">
                   <div className="empty-state-icon">
-                    <Briefcase size={25} strokeWidth={1.6} />
+                    <Briefcase size={22} strokeWidth={1.6} />
                   </div>
                   <h3>
                     {sectionApplications.length === 0
@@ -1182,7 +1177,7 @@ function App() {
                     </button>
                   )}
                 </div>
-              ) : view === "list" && !isPhone ? (
+              ) : view === "list" && !isNarrow ? (
                 <div className="table-scroll">
                   <table className="applications-table">
                     <thead>
@@ -1204,9 +1199,7 @@ function App() {
                             <CompanyCell application={application} />
                           </td>
                           <td>
-                            <span className="type-pill">
-                              {formatLabel(application.roleType)}
-                            </span>
+                            {formatLabel(application.roleType)}
                           </td>
                           <td className="compensation-cell">
                             {formatCompensation(
@@ -1223,17 +1216,10 @@ function App() {
                             )}
                           </td>
                           <td>
-                            <span
-                              className={`status-pill status-pill--${application.status ?? "unset"
-                                }`}
-                            >
-                              {formatLabel(application.status)}
-                            </span>
+                            <StatusPill status={application.status} />
                           </td>
                           <td>
-                            <span className="stage-pill">
-                              {formatLabel(application.reachedStage)}
-                            </span>
+                            <StageProgress application={application} />
                           </td>
                           <td>
                             <time
@@ -1302,7 +1288,7 @@ function App() {
                 onClick={() => setShowPreferences(false)}
                 aria-label="Close preferences"
               >
-                <X size={17} />
+                <X size={16} />
               </button>
             </div>
 

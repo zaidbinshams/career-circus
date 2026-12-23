@@ -30,7 +30,7 @@
     flex-shrink: 0;
     place-items: center;
     border: 1px solid var(--cc-border);
-    border-radius: 10px;
+    border-radius: var(--radius-large);
     background: var(--cc-surface-active);
     color: var(--cc-text);
 }
@@ -43,7 +43,7 @@
 .export-eyebrow {
     margin: 1px 0 6px;
     color: var(--cc-muted);
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.1em;
 }
@@ -64,12 +64,12 @@
 
 .export-close {
     display: grid;
-    width: 33px;
-    height: 33px;
+    width: var(--control-height-small);
+    height: var(--control-height-small);
     flex-shrink: 0;
     place-items: center;
     border: 1px solid var(--cc-border);
-    border-radius: 7px;
+    border-radius: var(--radius-medium);
     background: var(--cc-surface);
     color: var(--cc-muted);
 }
@@ -90,10 +90,10 @@
 
 .export-field select {
     width: 100%;
-    min-height: 40px;
+    min-height: var(--control-height);
     padding: 0 10px;
     border: 1px solid var(--cc-border);
-    border-radius: 7px;
+    border-radius: var(--radius-medium);
     background: var(--cc-surface);
     color: var(--cc-text);
     font-family: inherit;
@@ -111,7 +111,7 @@
     gap: 14px;
     padding: 14px 15px;
     border: 1px solid var(--cc-border);
-    border-radius: 9px;
+    border-radius: var(--radius-medium);
     background: var(--cc-surface-alt);
 }
 
@@ -130,7 +130,7 @@
 .export-selection-summary p {
     margin: 4px 0 0;
     color: var(--cc-muted);
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.5;
 }
 
@@ -140,7 +140,7 @@
     gap: 10px;
     padding: 12px 13px;
     border: 1px solid var(--cc-border);
-    border-radius: 8px;
+    border-radius: var(--radius-medium);
     background: var(--cc-surface-alt);
 }
 
@@ -153,7 +153,7 @@
 .export-notice p {
     margin: 0;
     color: var(--cc-muted);
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.65;
 }
 
@@ -166,7 +166,7 @@
 .export-format-heading p {
     margin: 5px 0 0;
     color: var(--cc-muted);
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.5;
 }
 
@@ -184,7 +184,7 @@
     gap: 10px;
     padding: 13px;
     border: 1px solid var(--cc-border);
-    border-radius: 9px;
+    border-radius: var(--radius-medium);
     background: var(--cc-surface);
     color: var(--cc-text);
     text-align: left;
@@ -204,7 +204,7 @@
 .export-format-icon {
     width: 37px;
     height: 37px;
-    border-radius: 8px;
+    border-radius: var(--radius-medium);
 }
 
 .export-format-copy {
@@ -222,7 +222,7 @@
 
 .export-format-copy small {
     color: var(--cc-muted);
-    font-size: 9px;
+    font-size: 11px;
     line-height: 1.5;
 }
 
@@ -237,10 +237,10 @@
     margin: 0;
     padding: 10px 12px;
     border: 1px solid var(--cc-border);
-    border-radius: 7px;
+    border-radius: var(--radius-medium);
     background: var(--cc-surface-alt);
     color: var(--cc-muted);
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.6;
 }
 
@@ -249,7 +249,9 @@
 }
 
 .export-error {
-    color: var(--cc-text);
+    border-color: var(--cc-error-text);
+    background: var(--cc-error-bg);
+    color: var(--cc-error-text);
 }
 
 .export-wizard__footer {
@@ -260,14 +262,14 @@
 }
 
 .export-cancel-button {
-    min-height: 37px;
+    min-height: var(--control-height);
     padding: 0 15px;
     border: 1px solid var(--cc-border);
-    border-radius: 7px;
+    border-radius: var(--radius-medium);
     background: var(--cc-surface);
     color: var(--cc-text);
     font-family: inherit;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 500;
 }
 

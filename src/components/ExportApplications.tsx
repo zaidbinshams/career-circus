@@ -189,7 +189,7 @@ function ExportApplications({
                     onClick={onCancel}
                     aria-label="Close export"
                 >
-                    <X size={19} />
+                    <X size={18} />
                 </button>
             </header>
 
@@ -232,7 +232,7 @@ function ExportApplications({
 
             {scope === "all" && (
                 <div className="export-notice">
-                    <FileSpreadsheet size={17} />
+                    <FileSpreadsheet size={16} />
 
                     <p>
                         Excel exports keep College Placements and Off Campus
@@ -243,7 +243,7 @@ function ExportApplications({
             )}
 
             <div className="export-notice">
-                <FileText size={17} />
+                <FileText size={16} />
 
                 <p>
                     Compensation values retain their stored amounts:
@@ -265,7 +265,7 @@ function ExportApplications({
                     disabled={selectedCount === 0}
                 >
                     <span className="export-format-icon">
-                        <FileText size={20} />
+                        <FileText size={18} />
                     </span>
 
                     <span className="export-format-copy">
@@ -275,7 +275,7 @@ function ExportApplications({
                         </small>
                     </span>
 
-                    <Download size={17} />
+                    <Download size={16} />
                 </button>
 
                 <button
@@ -285,7 +285,7 @@ function ExportApplications({
                     disabled={selectedCount === 0}
                 >
                     <span className="export-format-icon">
-                        <FileSpreadsheet size={20} />
+                        <FileSpreadsheet size={18} />
                     </span>
 
                     <span className="export-format-copy">
@@ -295,7 +295,7 @@ function ExportApplications({
                         </small>
                     </span>
 
-                    <Download size={17} />
+                    <Download size={16} />
                 </button>
             </div>
 

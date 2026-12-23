@@ -2,6 +2,14 @@
   font-family: "Rubik", "Trebuchet MS", Arial, sans-serif;
   color: #1B051C;
   background: #FFF1FF;
+
+  /* Shared sizes, so that controls and corners match everywhere. */
+  --radius-small: 6px;
+  --radius-medium: 8px;
+  --radius-large: 12px;
+  --control-height: 40px;
+  --control-height-small: 32px;
+
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;

@@ -4,6 +4,7 @@ import {
     AlertTriangle,
     CheckCircle2,
     FileSpreadsheet,
+    LoaderCircle,
     RotateCcw,
     Upload,
     X,
@@ -399,6 +400,8 @@ export default function ImportApplications({
     const [fileError, setFileError] =
         useState<string | null>(null);
 
+    const [isReading, setIsReading] = useState(false);
+
     const [summary, setSummary] =
         useState<ImportSummary | null>(null);
 
@@ -530,7 +533,13 @@ export default function ImportApplications({
             return;
         }
 
+        setIsReading(true);
+
         try {
+            // Reading a large file briefly blocks the page. Wait a moment
+            // first, so the browser can show the loading message.
+            await new Promise((resolve) => setTimeout(resolve, 50));
+
             const parsed = readWorkbook(
                 new Uint8Array(await file.arrayBuffer()),
                 file.name,
@@ -557,6 +566,8 @@ export default function ImportApplications({
             setFileError(
                 "The file could not be read. Check that it is a valid spreadsheet and try again.",
             );
+        } finally {
+            setIsReading(false);
         }
     }
 
@@ -774,7 +785,7 @@ export default function ImportApplications({
                         onClick={onCancel}
                         aria-label="Close import"
                     >
-                        <X size={19} />
+                        <X size={18} />
                     </button>
                 </header>
 
@@ -792,7 +803,7 @@ export default function ImportApplications({
 
                 {summary.errors.length > 0 && (
                     <div className="import-notice import-notice--warning">
-                        <AlertTriangle size={17} />
+                        <AlertTriangle size={16} />
 
                         <div>
                             <strong>
@@ -812,7 +823,7 @@ export default function ImportApplications({
 
                 {summary.omittedFields.length > 0 && (
                     <div className="import-notice">
-                        <AlertTriangle size={17} />
+                        <AlertTriangle size={16} />
 
                         <div>
                             <strong>Columns not mapped</strong>
@@ -981,12 +992,12 @@ export default function ImportApplications({
                     onClick={onCancel}
                     aria-label="Close import"
                 >
-                    <X size={19} />
+                    <X size={18} />
                 </button>
             </header>
 
             <div className="import-notice">
-                <Upload size={17} />
+                <Upload size={16} />
 
                 <div>
                     <strong>Your file stays in this browser</strong>
@@ -1000,7 +1011,7 @@ export default function ImportApplications({
             </div>
 
             <div className="import-notice">
-                <FileSpreadsheet size={17} />
+                <FileSpreadsheet size={16} />
 
                 <div>
                     <strong>Units and currencies are handled automatically</strong>
@@ -1014,11 +1025,13 @@ export default function ImportApplications({
                 </div>
             </div>
 
-            <label className="import-file-picker">
-                <Upload size={22} />
+            <label className="import-file-picker" aria-busy={isReading}>
+                {isReading ? <LoaderCircle size={22} /> : <Upload size={22} />}
 
-                <strong>
-                    {fileName || "Choose a spreadsheet"}
+                <strong role="status">
+                    {isReading
+                        ? "Reading your file…"
+                        : fileName || "Choose a spreadsheet"}
                 </strong>
 
                 <span>
@@ -1028,6 +1041,7 @@ export default function ImportApplications({
                 <input
                     type="file"
                     accept=".xlsx,.xls,.xlsm,.csv"
+                    disabled={isReading}
                     onChange={handleFileChange}
                 />
             </label>
@@ -1279,7 +1293,7 @@ export default function ImportApplications({
 
                     {missingFields.length > 0 && (
                         <div className="import-notice import-notice--warning">
-                            <AlertTriangle size={17} />
+                            <AlertTriangle size={16} />
 
                             <div>
                                 <strong>
@@ -1312,7 +1326,7 @@ export default function ImportApplications({
 
                     {tooManyRows ? (
                         <div className="import-notice import-notice--warning">
-                            <AlertTriangle size={17} />
+                            <AlertTriangle size={16} />
 
                             <div>
                                 <strong>

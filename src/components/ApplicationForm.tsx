@@ -1,5 +1,7 @@
 
 import { useState, type FormEvent } from "react";
+import { AlertTriangle, X } from "lucide-react";
+
 import {
     CURRENCY_CODES,
     type Application,
@@ -328,6 +330,10 @@ export default function ApplicationForm({
     );
     const [errors, setErrors] = useState<string[]>([]);
 
+    // After a failed save, required fields that are still empty are marked.
+    const isMissing = (value: string) =>
+        errors.length > 0 && value.trim() === "";
+
     const isEditing = initialApplication !== null;
 
     const statusOptions =
@@ -508,7 +514,7 @@ export default function ApplicationForm({
                     onClick={onCancel}
                     aria-label="Close form"
                 >
-                    ×
+                    <X size={18} />
                 </button>
             </header>
 
@@ -562,6 +568,7 @@ export default function ApplicationForm({
                         data-autofocus
                         required
                         type="text"
+                        aria-invalid={isMissing(companyName)}
                         value={companyName}
                         onChange={(event) => setCompanyName(event.target.value)}
                         placeholder="e.g. Acme Technologies"
@@ -573,6 +580,7 @@ export default function ApplicationForm({
                     <input
                         required
                         type="text"
+                        aria-invalid={isMissing(role)}
                         value={role}
                         onChange={(event) => setRole(event.target.value)}
                         placeholder="e.g. Software Engineer"
@@ -651,6 +659,7 @@ export default function ApplicationForm({
                     <span>Status</span>
                     <select
                         required
+                        aria-invalid={isMissing(status)}
                         value={status}
                         onChange={(event) => setStatus(event.target.value)}
                     >
@@ -667,6 +676,7 @@ export default function ApplicationForm({
                     <span>Reached stage</span>
                     <select
                         required
+                        aria-invalid={isMissing(stage)}
                         value={stage}
                         onChange={(event) => setStage(event.target.value)}
                     >
@@ -682,7 +692,10 @@ export default function ApplicationForm({
 
             {errors.length > 0 && (
                 <div className="form-errors" role="alert">
-                    <p>Please correct the following:</p>
+                    <p>
+                        <AlertTriangle size={16} aria-hidden="true" />
+                        Please correct the following:
+                    </p>
                     <ul>
                         {errors.map((error, index) => (
                             <li key={`${error}-${index}`}>{error}</li>

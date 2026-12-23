@@ -1,0 +1,77 @@
+/* Application status: a pill with an icon */
+
+.status-pill {
+    display: inline-flex;
+    min-height: 26px;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-small);
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.status-pill svg {
+    flex-shrink: 0;
+}
+
+.status-pill--placed {
+    background: var(--cc-accent);
+    color: var(--cc-on-accent);
+    font-weight: 600;
+}
+
+.status-pill--applied {
+    background: var(--cc-surface-active);
+    color: var(--cc-text);
+}
+
+.status-pill--not-placed {
+    border-color: var(--cc-accent);
+    color: var(--cc-text);
+}
+
+.status-pill--not-applied {
+    border: 1px dashed var(--cc-icon);
+    color: var(--cc-muted);
+}
+
+.status-pill--not-eligible {
+    border-color: var(--cc-border);
+    color: var(--cc-muted);
+}
+
+.status-pill--unset {
+    padding-left: 0;
+    color: var(--cc-muted);
+}
+
+/* Reached stage: a label above a row of bars */
+
+.stage-progress {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 5px;
+    color: var(--cc-text);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.stage-progress__bars {
+    display: flex;
+    gap: 3px;
+}
+
+.stage-progress__bar {
+    width: 12px;
+    height: 5px;
+    border: 1px solid var(--cc-icon);
+    border-radius: 2px;
+}
+
+.stage-progress__bar--reached {
+    border-color: var(--cc-accent);
+    background: var(--cc-accent);
+}

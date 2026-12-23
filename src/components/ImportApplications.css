@@ -32,7 +32,7 @@
     flex-shrink: 0;
     place-items: center;
     border: 1px solid var(--cc-border);
-    border-radius: 10px;
+    border-radius: var(--radius-large);
     background: var(--cc-surface-active);
     color: var(--cc-text);
 }
@@ -60,11 +60,25 @@
     padding: 20px;
     overflow: hidden;
     border: 1px dashed var(--cc-border);
-    border-radius: 10px;
+    border-radius: var(--radius-large);
     background: var(--cc-surface-alt);
     color: var(--cc-text);
     text-align: center;
     cursor: pointer;
+}
+
+.import-file-picker[aria-busy="true"] {
+    cursor: progress;
+}
+
+.import-file-picker[aria-busy="true"]>svg {
+    animation: import-spin 1s linear infinite;
+}
+
+@keyframes import-spin {
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 .import-file-picker>svg {
@@ -101,10 +115,10 @@
 .import-file-error {
     margin: -10px 0 0;
     padding: 11px 13px;
-    border: 1px solid var(--cc-border);
-    border-radius: 7px;
-    background: var(--cc-surface-alt);
-    color: var(--cc-text);
+    border: 1px solid var(--cc-error-text);
+    border-radius: var(--radius-medium);
+    background: var(--cc-error-bg);
+    color: var(--cc-error-text);
     font-size: 12px;
     line-height: 1.6;
 }
@@ -115,7 +129,7 @@
     gap: 10px;
     padding: 13px 14px;
     border: 1px solid var(--cc-border);
-    border-radius: 8px;
+    border-radius: var(--radius-medium);
     background: var(--cc-surface-alt);
     color: var(--cc-text);
     font-size: 11px;
@@ -176,10 +190,10 @@
 .import-control select {
     width: 100%;
     min-width: 0;
-    min-height: 39px;
+    min-height: var(--control-height);
     padding: 0 10px;
     border: 1px solid var(--cc-border);
-    border-radius: 7px;
+    border-radius: var(--radius-medium);
     background: var(--cc-surface);
     color: var(--cc-text);
     font-family: inherit;
@@ -193,7 +207,7 @@
 
 .import-control small {
     color: var(--cc-muted);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 400;
     line-height: 1.5;
 }
@@ -201,10 +215,10 @@
 .import-required {
     padding: 3px 5px;
     border: 1px solid var(--cc-border);
-    border-radius: 4px;
+    border-radius: var(--radius-small);
     background: var(--cc-surface-active);
     color: var(--cc-text);
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 500;
 }
 
@@ -264,7 +278,7 @@
     max-height: 390px;
     overflow: auto;
     border: 1px solid var(--cc-border);
-    border-radius: 8px;
+    border-radius: var(--radius-medium);
 }
 
 .import-preview-table table {
@@ -283,7 +297,7 @@
     border-bottom: 1px solid var(--cc-border);
     background: var(--cc-surface-active);
     color: var(--cc-text);
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -294,7 +308,7 @@
     padding: 11px 12px;
     border-top: 1px solid var(--cc-border);
     color: var(--cc-text);
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.5;
     vertical-align: top;
     white-space: normal;
@@ -326,7 +340,7 @@
     display: block;
     margin-bottom: 4px;
     color: var(--cc-text);
-    font-size: 10px;
+    font-size: 11px;
 }
 
 .import-row-issues ul {
@@ -346,7 +360,7 @@
 .import-row-issues--error {
     padding: 9px;
     border: 1px solid var(--cc-border);
-    border-radius: 6px;
+    border-radius: var(--radius-small);
     background: var(--cc-surface-alt);
 }
 
@@ -379,11 +393,11 @@
     min-height: 32px;
     padding: 0 7px;
     border: 1px solid var(--cc-border);
-    border-radius: 5px;
+    border-radius: var(--radius-small);
     background: var(--cc-surface);
     color: var(--cc-text);
     font-family: inherit;
-    font-size: 10px;
+    font-size: 11px;
 }
 
 .import-empty-preview {
@@ -404,11 +418,6 @@
     border-top: 1px solid var(--cc-border);
 }
 
-.import-wizard__footer .form-button:disabled {
-    cursor: not-allowed;
-    opacity: 0.6;
-}
-
 .import-summary-metrics {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -423,7 +432,7 @@
     gap: 5px;
     padding: 15px;
     border: 1px solid var(--cc-border);
-    border-radius: 9px;
+    border-radius: var(--radius-medium);
     background: var(--cc-surface-alt);
 }
 
@@ -440,7 +449,7 @@
 .import-details {
     padding: 12px 14px;
     border: 1px solid var(--cc-border);
-    border-radius: 8px;
+    border-radius: var(--radius-medium);
     color: var(--cc-text);
     font-size: 11px;
 }
@@ -481,9 +490,9 @@
     gap: 14px;
     padding: 10px 12px;
     border: 1px solid var(--cc-border);
-    border-radius: 7px;
+    border-radius: var(--radius-medium);
     background: var(--cc-surface-alt);
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.5;
 }
 

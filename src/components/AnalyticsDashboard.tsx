@@ -47,7 +47,7 @@ function MetricCard({
     return (
         <article className="analytics-metric-card">
             <div className="analytics-metric-icon">
-                <Icon size={19} strokeWidth={1.8} />
+                <Icon size={18} strokeWidth={1.8} />
             </div>
 
             <div className="analytics-metric-content">
@@ -84,7 +84,7 @@ function DistributionCard({
         <section className="analytics-card">
             <header className="analytics-card-heading">
                 <div className="analytics-card-icon">
-                    <Icon size={17} />
+                    <Icon size={16} />
                 </div>
 
                 <div>
@@ -161,7 +161,7 @@ function MonthlyActivityCard({
         <section className="analytics-card">
             <header className="analytics-card-heading">
                 <div className="analytics-card-icon">
-                    <CalendarDays size={17} />
+                    <CalendarDays size={16} />
                 </div>
 
                 <div>
@@ -228,7 +228,7 @@ function CompensationCoverageCard({
         <section className="analytics-card analytics-card--wide">
             <header className="analytics-card-heading">
                 <div className="analytics-card-icon">
-                    <Coins size={17} />
+                    <Coins size={16} />
                 </div>
 
                 <div>

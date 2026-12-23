@@ -2,19 +2,18 @@
 
 .filter-toggle {
     display: flex;
-    min-height: 38px;
+    min-height: var(--control-height);
     align-items: center;
     justify-content: center;
     gap: 7px;
     padding: 0 11px;
     border: 1px solid var(--cc-border);
-    border-radius: 7px;
+    border-radius: var(--radius-medium);
     background: var(--cc-surface);
     color: var(--cc-text);
-    font-size: 11px;
+    font-size: 12px;
 }
 
-.filter-toggle:hover,
 .filter-toggle[aria-expanded="true"] {
     background: var(--cc-surface-active);
 }
@@ -42,7 +41,7 @@
     gap: 12px 16px;
     padding: 13px;
     border: 1px solid var(--cc-border);
-    border-radius: 7px;
+    border-radius: var(--radius-medium);
 }
 
 .pay-filter-group {
@@ -54,7 +53,7 @@
     padding: 0;
     border: 0;
     color: var(--cc-muted);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .pay-filter-group legend {
@@ -64,13 +63,13 @@
 
 .pay-filter-group select,
 .pay-filter-group input {
-    min-height: 38px;
+    min-height: var(--control-height);
     padding: 0 10px;
     border: 1px solid var(--cc-border);
-    border-radius: 7px;
+    border-radius: var(--radius-medium);
     background: var(--cc-surface);
     color: var(--cc-text);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .pay-filter-group input {
@@ -90,7 +89,7 @@
 }
 
 .pay-filter-group input[aria-invalid="true"] {
-    border: 2px dashed var(--cc-text);
+    border: 2px solid var(--cc-error-text);
 }
 
 .pay-filter-range {
@@ -103,20 +102,16 @@
     flex: 1 0 100%;
     margin: 0;
     color: var(--cc-muted);
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.5;
 }
 
 .pay-filter-note--error {
-    color: var(--cc-text);
+    color: var(--cc-error-text);
     font-weight: 500;
 }
 
 @media (max-width: 850px) {
-    .filter-toggle {
-        flex: 1 0 100%;
-    }
-
     .filter-toggle__label--small {
         display: inline;
     }
