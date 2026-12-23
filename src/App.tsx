@@ -5,6 +5,7 @@ import {
   Briefcase,
   Download,
   FileText,
+  Filter,
   Grid2X2,
   LayoutDashboard,
   List,
@@ -51,12 +52,21 @@ import {
 
 import { sampleApplications } from "./data/sampleApplications";
 import { formatCompensation } from "./utils/compensation";
+import {
+  countActivePayFilters,
+  EMPTY_PAY_FILTER,
+  hasTypedLimits,
+  matchesPayFilter,
+  readPayFilter,
+  type PayFilterInput,
+} from "./utils/payFilter";
 import ApplicationForm from "./components/ApplicationForm";
 import ImportApplications, {
   type ImportCommitResult,
 } from "./components/ImportApplications";
 import ExportApplications from "./components/ExportApplications";
 import AnalyticsDashboard from "./components/AnalyticsDashboard";
+import PayFilterFields from "./components/PayFilterFields";
 
 import "./App.css";
 
@@ -382,6 +392,9 @@ function App() {
     useState<RoleType | "all">("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [stageFilter, setStageFilter] = useState("all");
+  const [payFilterInput, setPayFilterInput] =
+    useState<PayFilterInput>(EMPTY_PAY_FILTER);
+  const [showFilters, setShowFilters] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("date-desc");
   const [view, setView] = useState<ViewMode>("list");
 
@@ -418,6 +431,8 @@ function App() {
 
   const query = search.trim().toLocaleLowerCase();
 
+  const payFilter = readPayFilter(payFilterInput);
+
   const filteredApplications = sectionApplications
     .filter((application) => {
       const matchesSearch =
@@ -428,7 +443,8 @@ function App() {
         matchesSearch &&
         (roleFilter === "all" || application.roleType === roleFilter) &&
         (statusFilter === "all" || application.status === statusFilter) &&
-        (stageFilter === "all" || application.reachedStage === stageFilter)
+        (stageFilter === "all" || application.reachedStage === stageFilter) &&
+        matchesPayFilter(application, payFilter)
       );
     })
     .sort((a, b) => {
@@ -487,7 +503,25 @@ function App() {
     search.trim() !== "" ||
     roleFilter !== "all" ||
     statusFilter !== "all" ||
-    stageFilter !== "all";
+    stageFilter !== "all" ||
+    hasTypedLimits(payFilterInput);
+
+  const activePayFilterCount = countActivePayFilters(payFilter);
+
+  // Search is always visible, so it is not counted on the Filters button.
+  const activeFilterCount =
+    activePayFilterCount +
+    [roleFilter, statusFilter, stageFilter].filter(
+      (value) => value !== "all",
+    ).length;
+
+  /** Resets every filter except the search text. */
+  function clearFilterFields() {
+    setRoleFilter("all");
+    setStatusFilter("all");
+    setStageFilter("all");
+    setPayFilterInput(EMPTY_PAY_FILTER);
+  }
 
   function toggleTheme() {
     const nextTheme: ThemeMode =
@@ -504,9 +538,7 @@ function App() {
 
   function changeSection(section: ApplicationSection) {
     setActiveSection(section);
-    setRoleFilter("all");
-    setStatusFilter("all");
-    setStageFilter("all");
+    clearFilterFields();
   }
 
   function updateSectionVisibility(
@@ -548,9 +580,7 @@ function App() {
           ? "off-campus"
           : "college-placement",
       );
-      setRoleFilter("all");
-      setStatusFilter("all");
-      setStageFilter("all");
+      clearFilterFields();
     }
   }
 
@@ -627,9 +657,7 @@ function App() {
     }
 
     setActiveSection(result.application.section);
-    setRoleFilter("all");
-    setStatusFilter("all");
-    setStageFilter("all");
+    clearFilterFields();
     setSearch("");
 
     closeApplicationForm();
@@ -656,9 +684,7 @@ function App() {
     if (created.length > 0) {
       setApplications((current) => [...current, ...created]);
       setActiveSection(created[0].section);
-      setRoleFilter("all");
-      setStatusFilter("all");
-      setStageFilter("all");
+      clearFilterFields();
       setSearch("");
     }
 
@@ -696,9 +722,7 @@ function App() {
 
   function resetFilters() {
     setSearch("");
-    setRoleFilter("all");
-    setStatusFilter("all");
-    setStageFilter("all");
+    clearFilterFields();
   }
 
   return (
@@ -969,58 +993,95 @@ function App() {
                   />
                 </label>
 
-                <label className="select-field">
-                  <span className="sr-only">Filter by role type</span>
-                  <select
-                    value={roleFilter}
-                    onChange={(event) =>
-                      setRoleFilter(
-                        event.target.value as RoleType | "all",
-                      )
-                    }
-                  >
-                    <option value="all">All role types</option>
-                    {ROLE_TYPES.map((roleType) => (
-                      <option key={roleType} value={roleType}>
-                        {formatLabel(roleType)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <button
+                  type="button"
+                  className="filter-toggle"
+                  aria-expanded={showFilters}
+                  aria-controls="filter-selects pay-filters"
+                  onClick={() => setShowFilters((current) => !current)}
+                >
+                  <Filter size={15} aria-hidden="true" />
+                  <span className="filter-toggle__label--wide">
+                    Pay range
+                    {activePayFilterCount > 0 && ` (${activePayFilterCount})`}
+                  </span>
+                  <span className="filter-toggle__label--small">
+                    Filters
+                    {activeFilterCount > 0 && ` (${activeFilterCount})`}
+                  </span>
+                </button>
 
-                <label className="select-field">
-                  <span className="sr-only">Filter by status</span>
-                  <select
-                    value={statusFilter}
-                    onChange={(event) =>
-                      setStatusFilter(event.target.value)
-                    }
-                  >
-                    <option value="all">All statuses</option>
-                    {statusOptions.map((status) => (
-                      <option key={status} value={status}>
-                        {formatLabel(status)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div
+                  id="filter-selects"
+                  className={`filter-selects ${showFilters ? "filter-selects--open" : ""}`}
+                >
+                  <label className="select-field">
+                    <span className="sr-only">Filter by role type</span>
+                    <select
+                      value={roleFilter}
+                      onChange={(event) =>
+                        setRoleFilter(
+                          event.target.value as RoleType | "all",
+                        )
+                      }
+                    >
+                      <option value="all">All role types</option>
+                      {ROLE_TYPES.map((roleType) => (
+                        <option key={roleType} value={roleType}>
+                          {formatLabel(roleType)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
 
-                <label className="select-field">
-                  <span className="sr-only">Filter by stage</span>
-                  <select
-                    value={stageFilter}
-                    onChange={(event) =>
-                      setStageFilter(event.target.value)
-                    }
+                  <label className="select-field">
+                    <span className="sr-only">Filter by status</span>
+                    <select
+                      value={statusFilter}
+                      onChange={(event) =>
+                        setStatusFilter(event.target.value)
+                      }
+                    >
+                      <option value="all">All statuses</option>
+                      {statusOptions.map((status) => (
+                        <option key={status} value={status}>
+                          {formatLabel(status)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="select-field">
+                    <span className="sr-only">Filter by stage</span>
+                    <select
+                      value={stageFilter}
+                      onChange={(event) =>
+                        setStageFilter(event.target.value)
+                      }
+                    >
+                      <option value="all">All stages</option>
+                      {stageOptions.map((stage) => (
+                        <option key={stage} value={stage}>
+                          {formatLabel(stage)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                {showFilters && (
+                  <div
+                    id="pay-filters"
+                    className="pay-filters"
+                    role="group"
+                    aria-label="Pay filters"
                   >
-                    <option value="all">All stages</option>
-                    {stageOptions.map((stage) => (
-                      <option key={stage} value={stage}>
-                        {formatLabel(stage)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    <PayFilterFields
+                      value={payFilterInput}
+                      onChange={setPayFilterInput}
+                    />
+                  </div>
+                )}
 
                 <label className="select-field sort-field">
                   <SlidersHorizontal

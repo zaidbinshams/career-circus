@@ -1,0 +1,142 @@
+/* Button that opens the pay filters (and, on small screens, all filters) */
+
+.filter-toggle {
+    display: flex;
+    min-height: 38px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 0 11px;
+    border: 1px solid var(--cc-border);
+    border-radius: 7px;
+    background: var(--cc-surface);
+    color: var(--cc-text);
+    font-size: 11px;
+}
+
+.filter-toggle:hover,
+.filter-toggle[aria-expanded="true"] {
+    background: var(--cc-surface-active);
+}
+
+.filter-toggle:focus-visible {
+    outline: 2px solid var(--cc-accent);
+    outline-offset: 1px;
+}
+
+.filter-toggle__label--small {
+    display: none;
+}
+
+/* On wide screens the dropdowns sit directly in the toolbar. */
+.filter-selects {
+    display: contents;
+}
+
+.pay-filters {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    order: 1;
+    align-items: flex-end;
+    gap: 12px 16px;
+    padding: 13px;
+    border: 1px solid var(--cc-border);
+    border-radius: 7px;
+}
+
+.pay-filter-group {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: var(--cc-muted);
+    font-size: 11px;
+}
+
+.pay-filter-group legend {
+    margin-bottom: 6px;
+    padding: 0;
+}
+
+.pay-filter-group select,
+.pay-filter-group input {
+    min-height: 38px;
+    padding: 0 10px;
+    border: 1px solid var(--cc-border);
+    border-radius: 7px;
+    background: var(--cc-surface);
+    color: var(--cc-text);
+    font-size: 11px;
+}
+
+.pay-filter-group input {
+    width: 96px;
+    min-width: 0;
+}
+
+.pay-filter-group input::placeholder {
+    color: var(--cc-muted);
+    opacity: 1;
+}
+
+.pay-filter-group select:focus-visible,
+.pay-filter-group input:focus-visible {
+    outline: 2px solid var(--cc-accent);
+    outline-offset: 1px;
+}
+
+.pay-filter-group input[aria-invalid="true"] {
+    border: 2px dashed var(--cc-text);
+}
+
+.pay-filter-range {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.pay-filter-note {
+    flex: 1 0 100%;
+    margin: 0;
+    color: var(--cc-muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.pay-filter-note--error {
+    color: var(--cc-text);
+    font-weight: 500;
+}
+
+@media (max-width: 850px) {
+    .filter-toggle {
+        flex: 1 0 100%;
+    }
+
+    .filter-toggle__label--small {
+        display: inline;
+    }
+
+    .filter-toggle__label--wide,
+    .filter-selects:not(.filter-selects--open) {
+        display: none;
+    }
+
+    .pay-filters {
+        order: 0;
+    }
+}
+
+@media (max-width: 560px) {
+    .pay-filter-group {
+        width: 100%;
+    }
+
+    .pay-filter-group input {
+        flex: 1;
+    }
+}
