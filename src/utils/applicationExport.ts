@@ -72,14 +72,22 @@ export function buildApplicationExportRows(
     ];
 }
 
+/**
+ * Spreadsheet apps run text that starts with one of these characters as a
+ * formula. They skip leading spaces and control characters, which all sort
+ * before or equal to " ", so those are skipped here too.
+ */
+function startsLikeFormula(text: string): boolean {
+    const firstVisible = [...text].find((character) => character > " ");
+
+    return firstVisible !== undefined && "=+-@".includes(firstVisible);
+}
+
 function escapeCsvCell(value: ExportCell): string {
     let text = String(value);
 
-    // Protect text cells from spreadsheet formula injection.
-    if (
-        typeof value === "string" &&
-        /^[\u0000-\u0020]*[=+\-@]/.test(text)
-    ) {
+    // A leading apostrophe makes spreadsheet apps treat the cell as text.
+    if (typeof value === "string" && startsLikeFormula(text)) {
         text = `'${text}`;
     }
 
