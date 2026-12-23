@@ -93,3 +93,7 @@ Export.
 
 The site is plain static files, so any static host works. On Cloudflare Pages,
 use the build command `npm run build` and the output directory `dist`.
+
+## License
+
+[MIT](LICENSE)
