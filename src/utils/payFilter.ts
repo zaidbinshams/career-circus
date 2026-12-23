@@ -4,6 +4,8 @@ import type {
     CurrencyCode,
 } from "../types/application";
 
+import { roundAmount } from "./compensation";
+
 const RUPEES_PER_LAKH = 100_000;
 
 /** Exactly what the user has typed. Blank means "no limit". */
@@ -60,14 +62,6 @@ function parseAmount(text: string): number | null {
 /** True when something was typed but it cannot be used as a limit. */
 export function isInvalidLimit(text: string): boolean {
     return text.trim() !== "" && parseAmount(text) === null;
-}
-
-/**
- * Rounds to two decimal places. Without this, 4.35 lakh becomes
- * 434999.99999999994 and would not match a limit of 435000.
- */
-function roundAmount(amount: number): number {
-    return Math.round(amount * 100) / 100;
 }
 
 function readLimits(

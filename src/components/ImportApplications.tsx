@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
-import * as XLSX from "xlsx";
+import { useMemo, useState, type ChangeEvent } from "react";
+import type { WorkBook } from "xlsx";
 import {
     AlertTriangle,
     CheckCircle2,
@@ -17,19 +17,26 @@ import {
 } from "../types/application";
 
 import { formatCompensation } from "../utils/compensation";
+import { formatLabel } from "../utils/labels";
+import { readSheetRows, readWorkbook } from "../utils/spreadsheetFile";
+import { ROLE_TYPES } from "../utils/applicationValidation";
 
 import {
     IMPORT_FIELD_INFO,
     parseImportRow,
     suggestColumnMapping,
+    textOf,
     EMPTY_COLUMN_MAPPING,
     type ColumnMapping,
     type CtcUnitChoice,
     type CurrencyMode,
     type ImportField,
     type ParsedImportRow,
+    type ReadableRowValues,
     type RoleTypeChoice,
 } from "../utils/spreadsheetImport";
+
+import ApplicationForm from "./ApplicationForm";
 
 import "./ImportApplications.css";
 
@@ -43,7 +50,7 @@ type ImportApplicationsProps = {
     availableSections: ApplicationSection[];
     onImport: (drafts: ApplicationDraft[]) => ImportCommitResult;
     onCancel: () => void;
-    onAddSkippedManually: (section: ApplicationSection) => void;
+    onAddSkippedRow: (draft: ApplicationDraft) => string[] | void;
 };
 
 type SourceRow = {
@@ -55,6 +62,7 @@ type PreviewRow = SourceRow & ParsedImportRow;
 
 type SkippedRow = {
     sourceRow: number;
+    values: ReadableRowValues;
     reasons: string[];
 };
 
@@ -68,39 +76,15 @@ type ImportSummary = {
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
 const MAX_IMPORT_ROWS = 5000;
+const SKIPPED_ROWS_PER_PAGE = 30;
 
 const FIELD_LABELS = Object.fromEntries(
     IMPORT_FIELD_INFO.map((item) => [item.field, item.label]),
 ) as Record<ImportField, string>;
 
-function readSheetRows(
-    workbook: XLSX.WorkBook,
-    sheetName: string,
-): unknown[][] {
-    const worksheet = workbook.Sheets[sheetName];
-
-    if (!worksheet) return [];
-
-    return XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
-        header: 1,
-
-        // Use formatted cell values where available. This helps retain
-        // currency symbols and other display formatting from Excel.
-        raw: false,
-
-        defval: null,
-        blankrows: true,
-    });
-}
-
-function textOf(value: unknown): string {
-    if (value === null || value === undefined) return "";
-
-    if (value instanceof Date) {
-        return value.toLocaleDateString();
-    }
-
-    return String(value).trim();
+/** Names each column after its header cell, or "Column 3" if it is blank. */
+function headerNames(cells: unknown[]): string[] {
+    return cells.map((value, index) => textOf(value) || `Column ${index + 1}`);
 }
 
 function hasCellContent(cells: unknown[]): boolean {
@@ -137,13 +121,13 @@ function getSkippedReason(row: PreviewRow): string[] {
 
     if (row.needsRoleTypeConfirmation) {
         reasons.push(
-            "Role type could not be inferred from stipend and CTC; choose it in the preview.",
+            "Role type is missing and could not be inferred from stipend and CTC.",
         );
     }
 
     if (row.needsCtcUnitConfirmation) {
         reasons.push(
-            `CTC "${row.ambiguousCtcValue ?? ""}" needs a unit choice.`,
+            `CTC "${row.ambiguousCtcValue ?? ""}" could be a full annual amount or LPA.`,
         );
     }
 
@@ -179,6 +163,25 @@ function SheetRowPreview({
 }) {
     const canImport = canImportRow(row);
 
+    // Show the converted value if it could be read, or else the original
+    // spreadsheet text so the user can see what is wrong.
+    function displayPay(field: "stipend" | "ctc"): string {
+        const pay = row.draft ? row.draft[field] : row.readable[field];
+
+        return row.draft || pay
+            ? formatCompensation(pay, field, row.currency)
+            : displayMappedCell(row.cells, mapping, field);
+    }
+
+    function displayChoice(field: "status" | "reachedStage"): string {
+        const value = row.readable[field];
+        const original = displayMappedCell(row.cells, mapping, field);
+
+        return value === null && original !== "—"
+            ? original
+            : formatLabel(value);
+    }
+
     const rawRole =
         mapping.role === null
             ? ""
@@ -211,7 +214,7 @@ function SheetRowPreview({
 
             <td>
                 {row.roleType ? (
-                    row.roleType.replaceAll("-", " ")
+                    formatLabel(row.roleType)
                 ) : (
                     <label className="ctc-unit-review">
                         <span className="sr-only">
@@ -230,17 +233,11 @@ function SheetRowPreview({
                                 Choose role type…
                             </option>
 
-                            <option value="internship">
-                                Internship
-                            </option>
-
-                            <option value="full-time">
-                                Full-time
-                            </option>
-
-                            <option value="internship-plus-full-time">
-                                Internship + full-time
-                            </option>
+                            {ROLE_TYPES.map((roleType) => (
+                                <option key={roleType} value={roleType}>
+                                    {formatLabel(roleType)}
+                                </option>
+                            ))}
                         </select>
                     </label>
                 )}
@@ -249,19 +246,7 @@ function SheetRowPreview({
             <td>{row.draft?.role ?? (rawRole || "TBD")}</td>
 
             <td>
-                {row.draft ? (
-                    formatCompensation(
-                        row.draft.stipend,
-                        "stipend",
-                        row.draft.currency,
-                    )
-                ) : (
-                    displayMappedCell(
-                        row.cells,
-                        mapping,
-                        "stipend",
-                    )
-                )}
+                {displayPay("stipend")}
             </td>
 
             <td>
@@ -296,41 +281,19 @@ function SheetRowPreview({
                             </select>
                         </label>
                     </div>
-                ) : row.draft ? (
-                    formatCompensation(
-                        row.draft.ctc,
-                        "ctc",
-                        row.draft.currency,
-                    )
                 ) : (
-                    displayMappedCell(
-                        row.cells,
-                        mapping,
-                        "ctc",
-                    )
+                    displayPay("ctc")
                 )}
             </td>
 
             <td>{row.currency}</td>
 
             <td>
-                {row.draft
-                    ? row.draft.status ?? "Not set"
-                    : displayMappedCell(
-                        row.cells,
-                        mapping,
-                        "status",
-                    )}
+                {displayChoice("status")}
             </td>
 
             <td>
-                {row.draft
-                    ? row.draft.reachedStage ?? "Not set"
-                    : displayMappedCell(
-                        row.cells,
-                        mapping,
-                        "reachedStage",
-                    )}
+                {displayChoice("reachedStage")}
             </td>
 
             <td>
@@ -393,10 +356,10 @@ export default function ImportApplications({
     availableSections,
     onImport,
     onCancel,
-    onAddSkippedManually,
+    onAddSkippedRow,
 }: ImportApplicationsProps) {
     const [workbook, setWorkbook] =
-        useState<XLSX.WorkBook | null>(null);
+        useState<WorkBook | null>(null);
 
     const [fileName, setFileName] = useState("");
     const [sheetName, setSheetName] = useState("");
@@ -426,7 +389,9 @@ export default function ImportApplications({
     const [roleTypeChoices, setRoleTypeChoices] =
         useState<Record<number, RoleTypeChoice>>({});
 
-    const [selectedRows, setSelectedRows] = useState<Set<number>>(
+    // Valid rows are selected unless the user unticks them. Storing only
+    // the unticked rows means their choice survives other changes.
+    const [untickedRows, setUntickedRows] = useState<Set<number>>(
         () => new Set(),
     );
 
@@ -436,6 +401,18 @@ export default function ImportApplications({
     const [summary, setSummary] =
         useState<ImportSummary | null>(null);
 
+    // These are used after the import, to add skipped rows one at a time.
+    const [rowBeingAdded, setRowBeingAdded] =
+        useState<SkippedRow | null>(null);
+
+    const [addedRows, setAddedRows] = useState<Set<number>>(
+        () => new Set(),
+    );
+
+    const [visibleSkippedCount, setVisibleSkippedCount] = useState(
+        SKIPPED_ROWS_PER_PAGE,
+    );
+
     const matrix = useMemo(
         () =>
             workbook && sheetName
@@ -444,23 +421,16 @@ export default function ImportApplications({
         [workbook, sheetName],
     );
 
-    const headers = matrix[headerRow] ?? [];
-
     const headerStrings = useMemo(
-        () =>
-            headers.map((value, index) => {
-                const header = textOf(value);
-
-                return header || `Column ${index + 1}`;
-            }),
-        [headers],
+        () => headerNames(matrix[headerRow] ?? []),
+        [matrix, headerRow],
     );
 
     const columnCount = matrix
         .slice(headerRow)
         .reduce(
             (maximum, row) => Math.max(maximum, row.length),
-            headers.length,
+            headerStrings.length,
         );
 
     const columns = Array.from(
@@ -484,16 +454,6 @@ export default function ImportApplications({
     );
 
     const tooManyRows = sourceRows.length > MAX_IMPORT_ROWS;
-
-    useEffect(() => {
-        if (!workbook || !sheetName) return;
-
-        setMapping(suggestColumnMapping(headerStrings));
-        setCtcUnitChoices({});
-        setRoleTypeChoices({});
-        setSelectedRows(new Set());
-        setSummary(null);
-    }, [workbook, sheetName, headerRow, headerStrings]);
 
     const previewRows = useMemo<PreviewRow[]>(() => {
         if (tooManyRows) return [];
@@ -524,16 +484,8 @@ export default function ImportApplications({
         tooManyRows,
     ]);
 
-    // Automatically select valid, unambiguous rows.
-    useEffect(() => {
-        setSelectedRows(
-            new Set(
-                previewRows
-                    .filter(canImportRow)
-                    .map((row) => row.sourceRow),
-            ),
-        );
-    }, [previewRows]);
+    const isSelected = (row: PreviewRow) =>
+        canImportRow(row) && !untickedRows.has(row.sourceRow);
 
     // Currency is optional because automatic detection is available.
     const missingFields = IMPORT_FIELD_INFO.filter(
@@ -542,11 +494,7 @@ export default function ImportApplications({
             mapping[item.field] === null,
     );
 
-    const validRows = previewRows.filter(canImportRow);
-
-    const selectedValidRows = validRows.filter((row) =>
-        selectedRows.has(row.sourceRow),
-    );
+    const selectedValidRows = previewRows.filter(isSelected);
 
     const invalidRowCount = previewRows.filter(
         (row) => !canImportRow(row),
@@ -582,12 +530,10 @@ export default function ImportApplications({
         }
 
         try {
-            const buffer = await file.arrayBuffer();
-
-            const parsed = XLSX.read(buffer, {
-                type: "array",
-                cellDates: true,
-            });
+            const parsed = readWorkbook(
+                new Uint8Array(await file.arrayBuffer()),
+                file.name,
+            );
 
             if (parsed.SheetNames.length === 0) {
                 setFileError(
@@ -598,8 +544,6 @@ export default function ImportApplications({
 
             setWorkbook(parsed);
             setFileName(file.name);
-            setSheetName(parsed.SheetNames[0]);
-            setHeaderRow(0);
 
             setSection(
                 availableSections.includes(initialSection)
@@ -607,10 +551,7 @@ export default function ImportApplications({
                     : availableSections[0] ?? "college-placement",
             );
 
-            setCtcUnitChoices({});
-            setRoleTypeChoices({});
-            setSelectedRows(new Set());
-            setSummary(null);
+            openSheet(parsed, parsed.SheetNames[0]);
         } catch {
             setFileError(
                 "The file could not be read. Check that it is a valid spreadsheet and try again.",
@@ -618,20 +559,24 @@ export default function ImportApplications({
         }
     }
 
-    function changeSheet(nextSheet: string) {
-        setSheetName(nextSheet);
-        setHeaderRow(0);
-        setCtcUnitChoices({});
-        setRoleTypeChoices({});
-        setSelectedRows(new Set());
-        setSummary(null);
-    }
+    /** Opens a worksheet and starts again with fresh column matches. */
+    function openSheet(
+        nextWorkbook: WorkBook,
+        nextSheet: string,
+        nextHeaderRow?: number,
+    ) {
+        const rows = readSheetRows(nextWorkbook, nextSheet);
 
-    function changeHeaderRow(nextRow: number) {
-        setHeaderRow(nextRow);
+        // Unless a header row was chosen, use the first row with content.
+        const headerIndex =
+            nextHeaderRow ?? Math.max(0, rows.findIndex(hasCellContent));
+
+        setSheetName(nextSheet);
+        setHeaderRow(headerIndex);
+        setMapping(suggestColumnMapping(headerNames(rows[headerIndex] ?? [])));
         setCtcUnitChoices({});
         setRoleTypeChoices({});
-        setSelectedRows(new Set());
+        setUntickedRows(new Set());
         setSummary(null);
     }
 
@@ -675,13 +620,13 @@ export default function ImportApplications({
         sourceRow: number,
         checked: boolean,
     ) {
-        setSelectedRows((current) => {
+        setUntickedRows((current) => {
             const next = new Set(current);
 
             if (checked) {
-                next.add(sourceRow);
-            } else {
                 next.delete(sourceRow);
+            } else {
+                next.add(sourceRow);
             }
 
             return next;
@@ -689,10 +634,10 @@ export default function ImportApplications({
     }
 
     function setAllValidRows(checked: boolean) {
-        setSelectedRows(
+        setUntickedRows(
             checked
-                ? new Set(validRows.map((row) => row.sourceRow))
-                : new Set(),
+                ? new Set()
+                : new Set(previewRows.map((row) => row.sourceRow)),
         );
     }
 
@@ -745,13 +690,7 @@ export default function ImportApplications({
     }
 
     function commitImport() {
-        const rowsToImport = previewRows.filter(
-            (row) =>
-                selectedRows.has(row.sourceRow) &&
-                canImportRow(row),
-        );
-
-        if (rowsToImport.length === 0) return;
+        const rowsToImport = selectedValidRows;
 
         const result = onImport(
             rowsToImport.map(
@@ -770,8 +709,12 @@ export default function ImportApplications({
             )
             .map((row) => ({
                 sourceRow: row.sourceRow,
+                values: row.readable,
                 reasons: getSkippedReason(row),
             }));
+
+        setAddedRows(new Set());
+        setVisibleSkippedCount(SKIPPED_ROWS_PER_PAGE);
 
         setSummary({
             importedCount: result.importedCount,
@@ -787,6 +730,36 @@ export default function ImportApplications({
             ),
             errors: result.errors,
         });
+    }
+
+    if (summary && rowBeingAdded) {
+        const { sourceRow, values, reasons } = rowBeingAdded;
+
+        return (
+            <div className="import-skipped-form">
+                <ApplicationForm
+                    key={sourceRow}
+                    initialSection={values.section}
+                    initialValues={values}
+                    notice={{
+                        title: `Spreadsheet row ${sourceRow} was not imported`,
+                        messages: reasons,
+                    }}
+                    availableSections={availableSections}
+                    onSubmit={(draft) => {
+                        const errors = onAddSkippedRow(draft);
+
+                        if (errors && errors.length > 0) return errors;
+
+                        setAddedRows((current) =>
+                            new Set(current).add(sourceRow),
+                        );
+                        setRowBeingAdded(null);
+                    }}
+                    onCancel={() => setRowBeingAdded(null)}
+                />
+            </div>
+        );
     }
 
     if (summary) {
@@ -805,7 +778,9 @@ export default function ImportApplications({
                         <h2>Import summary</h2>
 
                         <p className="form-description">
-                            Your selected valid rows have been added to the dashboard.
+                            {summary.importedCount > 0
+                                ? "Your selected valid rows have been added to the dashboard."
+                                : "No rows were imported. You can add them one at a time below."}
                         </p>
                     </div>
 
@@ -822,12 +797,12 @@ export default function ImportApplications({
                 <div className="import-summary-metrics">
                     <div>
                         <span>Imported</span>
-                        <strong>{summary.importedCount}</strong>
+                        <strong>{summary.importedCount + addedRows.size}</strong>
                     </div>
 
                     <div>
                         <span>Not imported</span>
-                        <strong>{summary.skippedRows.length}</strong>
+                        <strong>{summary.skippedRows.length - addedRows.size}</strong>
                     </div>
                 </div>
 
@@ -900,47 +875,69 @@ export default function ImportApplications({
                         <h3>Rows to review or add manually</h3>
 
                         <p>
-                            These source rows were excluded from the import. You can add
-                            missing applications using the manual entry form.
+                            These rows were not imported. Add one to open the form with
+                            its readable values filled in, then complete the rest.
                         </p>
 
                         <ul>
                             {summary.skippedRows
-                                .slice(0, 30)
+                                .slice(0, visibleSkippedCount)
                                 .map((row) => (
                                     <li key={row.sourceRow}>
-                                        <strong>
-                                            Row {row.sourceRow}
-                                        </strong>
+                                        <div>
+                                            <strong>
+                                                Row {row.sourceRow}
+                                                {row.values.companyName &&
+                                                    `: ${row.values.companyName}`}
+                                            </strong>
 
-                                        <span>
-                                            {row.reasons.join(" ")}
-                                        </span>
+                                            <span>
+                                                {row.reasons.join(" ")}
+                                            </span>
+                                        </div>
+
+                                        {addedRows.has(row.sourceRow) ? (
+                                            <span className="import-valid-label">
+                                                <CheckCircle2 size={14} />
+                                                Added
+                                            </span>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                className="import-text-button"
+                                                aria-label={`Add row ${row.sourceRow}`}
+                                                onClick={() =>
+                                                    setRowBeingAdded(row)
+                                                }
+                                            >
+                                                Add this row
+                                            </button>
+                                        )}
                                     </li>
                                 ))}
                         </ul>
 
-                        {summary.skippedRows.length > 30 && (
-                            <p>
-                                And {summary.skippedRows.length - 30} more rows.
-                            </p>
+                        {summary.skippedRows.length > visibleSkippedCount && (
+                            <button
+                                type="button"
+                                className="import-text-button"
+                                onClick={() =>
+                                    setVisibleSkippedCount(
+                                        (current) =>
+                                            current + SKIPPED_ROWS_PER_PAGE,
+                                    )
+                                }
+                            >
+                                Show more (
+                                {summary.skippedRows.length -
+                                    visibleSkippedCount}{" "}
+                                left)
+                            </button>
                         )}
                     </div>
                 )}
 
                 <footer className="import-wizard__footer">
-                    {summary.skippedRows.length > 0 && (
-                        <button
-                            type="button"
-                            className="form-button form-button--secondary"
-                            onClick={() =>
-                                onAddSkippedManually(section)
-                            }
-                        >
-                            Open manual entry
-                        </button>
-                    )}
-
                     <button
                         type="button"
                         className="form-button form-button--primary"
@@ -1045,7 +1042,7 @@ export default function ImportApplications({
                             <select
                                 value={sheetName}
                                 onChange={(event) =>
-                                    changeSheet(event.target.value)
+                                    openSheet(workbook, event.target.value)
                                 }
                             >
                                 {workbook.SheetNames.map((name) => (
@@ -1062,7 +1059,9 @@ export default function ImportApplications({
                             <select
                                 value={headerRow}
                                 onChange={(event) =>
-                                    changeHeaderRow(
+                                    openSheet(
+                                        workbook,
+                                        sheetName,
                                         Number(event.target.value),
                                     )
                                 }
@@ -1293,8 +1292,9 @@ export default function ImportApplications({
 
                                 <p>
                                     Company name is the only required column mapping.
-                                    A blank or unmapped role becomes TBD. Role type is
-                                    inferred from stipend and CTC; rows without enough
+                                    A blank or unmapped role becomes TBD. Without a role
+                                    type column, role type is inferred from stipend and
+                                    CTC; rows without enough
                                     compensation information need a role-type choice.
                                     Missing status or stage remains blank. Missing
                                     applicable compensation becomes TBD. Currency can
@@ -1387,9 +1387,7 @@ export default function ImportApplications({
                                                 key={row.sourceRow}
                                                 row={row}
                                                 mapping={mapping}
-                                                selected={selectedRows.has(
-                                                    row.sourceRow,
-                                                )}
+                                                selected={isSelected(row)}
                                                 ctcUnitChoice={
                                                     ctcUnitChoices[
                                                     row.sourceRow
@@ -1448,12 +1446,14 @@ export default function ImportApplications({
                     className="form-button form-button--primary"
                     disabled={
                         !workbook ||
-                        selectedValidRows.length === 0 ||
+                        previewRows.length === 0 ||
                         tooManyRows
                     }
                     onClick={commitImport}
                 >
-                    Import {selectedValidRows.length} selected
+                    {previewRows.length > 0 && selectedValidRows.length === 0
+                        ? "Add rows one at a time"
+                        : `Import ${selectedValidRows.length} selected`}
                 </button>
             </footer>
         </section>

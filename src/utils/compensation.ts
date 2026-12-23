@@ -6,6 +6,14 @@ import type {
 
 type CompensationField = "stipend" | "ctc";
 
+/**
+ * Rounds to two decimal places. Without this, 4.35 lakh becomes
+ * 434999.99999999994 instead of 435000.
+ */
+export function roundAmount(amount: number): number {
+    return Math.round(amount * 100) / 100;
+}
+
 function formatAmount(
     amount: number,
     currency: CurrencyCode,

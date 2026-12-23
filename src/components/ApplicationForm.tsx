@@ -23,6 +23,8 @@ import {
     validateApplicationDraft,
 } from "../utils/applicationValidation";
 
+import { formatLabel } from "../utils/labels";
+
 import "./ApplicationForm.css";
 
 type CompensationInput = {
@@ -39,7 +41,12 @@ type CompensationResult = {
 
 type ApplicationFormProps = {
     initialSection: ApplicationSection;
+    /** The saved application to edit. Leave out when adding a new one. */
     initialApplication?: Application | null;
+    /** Pre-fills a new application, such as a skipped spreadsheet row. */
+    initialValues?: InitialValues;
+    /** Extra information shown above the fields. */
+    notice?: { title: string; messages: string[] };
     availableSections: ApplicationSection[];
     onSubmit: (draft: ApplicationDraft) => string[] | void;
     onCancel: () => void;
@@ -75,27 +82,16 @@ const EMPTY_COMPENSATION_INPUT: CompensationInput = {
     max: "",
 };
 
-const ROLE_LABELS: Record<RoleType, string> = {
-    internship: "Internship",
-    "full-time": "Full time",
-    "internship-plus-full-time": "Internship + full time",
-};
-
-const STATUS_LABELS: Record<string, string> = {
-    "not-eligible": "Not eligible",
-    applied: "Applied",
-    "not-applied": "Not applied",
-    placed: "Placed",
-    "not-placed": "Not placed",
-};
-
-const STAGE_LABELS: Record<string, string> = {
-    screening: "Screening",
-    ppt: "PPT",
-    oa: "OA",
-    interview: "Interview",
-    offer: "Offer",
-    nothing: "Nothing",
+/** Starting values for a new entry. Null means the user must fill it in. */
+type InitialValues = {
+    companyName: string;
+    role: string;
+    roleType: RoleType | null;
+    currency: CurrencyCode;
+    stipend: Compensation | null;
+    ctc: Compensation | null;
+    status: string | null;
+    reachedStage: string | null;
 };
 
 function toCompensationInput(
@@ -295,36 +291,40 @@ function CompensationFields({
 export default function ApplicationForm({
     initialSection,
     initialApplication = null,
+    initialValues,
+    notice,
     availableSections,
     onSubmit,
     onCancel,
 }: ApplicationFormProps) {
+    const startingValues = initialApplication ?? initialValues;
+
     const [section, setSection] = useState<ApplicationSection>(
         () => initialApplication?.section ?? initialSection,
     );
     const [companyName, setCompanyName] = useState(
-        () => initialApplication?.companyName ?? "",
+        () => startingValues?.companyName ?? "",
     );
     const [role, setRole] = useState(
-        () => initialApplication?.role ?? "",
+        () => startingValues?.role ?? "",
     );
     const [roleType, setRoleType] = useState<RoleType | "">(
-        () => initialApplication?.roleType ?? "",
+        () => startingValues?.roleType ?? "",
     );
     const [currency, setCurrency] = useState<CurrencyCode>(
-        () => initialApplication?.currency ?? "INR",
+        () => startingValues?.currency ?? "INR",
     );
     const [status, setStatus] = useState(
-        () => initialApplication?.status ?? "",
+        () => startingValues?.status ?? "",
     );
     const [stage, setStage] = useState(
-        () => initialApplication?.reachedStage ?? "",
+        () => startingValues?.reachedStage ?? "",
     );
     const [stipend, setStipend] = useState<CompensationInput>(() =>
-        toCompensationInput(initialApplication?.stipend),
+        toCompensationInput(startingValues?.stipend),
     );
     const [ctc, setCtc] = useState<CompensationInput>(() =>
-        toCompensationInput(initialApplication?.ctc),
+        toCompensationInput(startingValues?.ctc),
     );
     const [errors, setErrors] = useState<string[]>([]);
 
@@ -512,6 +512,17 @@ export default function ApplicationForm({
                 </button>
             </header>
 
+            {notice && (
+                <div className="form-notice">
+                    <p>{notice.title}</p>
+                    <ul>
+                        {notice.messages.map((message, index) => (
+                            <li key={`${message}-${index}`}>{message}</li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+
             <fieldset className="form-field">
                 <legend>Section</legend>
 
@@ -586,7 +597,7 @@ export default function ApplicationForm({
                                     setErrors([]);
                                 }}
                             >
-                                {ROLE_LABELS[option]}
+                                {formatLabel(option)}
                             </button>
                         ))}
                     </div>
@@ -646,7 +657,7 @@ export default function ApplicationForm({
                         <option value="">Select status</option>
                         {statusOptions.map((option) => (
                             <option key={option} value={option}>
-                                {STATUS_LABELS[option] ?? option}
+                                {formatLabel(option)}
                             </option>
                         ))}
                     </select>
@@ -662,7 +673,7 @@ export default function ApplicationForm({
                         <option value="">Select stage</option>
                         {stageOptions.map((option) => (
                             <option key={option} value={option}>
-                                {STAGE_LABELS[option] ?? option}
+                                {formatLabel(option)}
                             </option>
                         ))}
                     </select>

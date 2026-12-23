@@ -474,16 +474,35 @@
     list-style: none;
 }
 
+/* One skipped row, opened in the normal application form */
+.import-skipped-form {
+    display: flex;
+    justify-content: center;
+}
+
+.import-skipped-form .application-form {
+    max-width: 720px;
+}
+
 .import-skipped-list li {
     display: flex;
-    flex-direction: column;
-    gap: 4px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
     padding: 10px 12px;
     border: 1px solid var(--cc-border);
     border-radius: 7px;
     background: var(--cc-surface-alt);
     font-size: 10px;
     line-height: 1.5;
+}
+
+.import-skipped-list li > div {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 4px;
+    overflow-wrap: anywhere;
 }
 
 .import-skipped-list li strong {

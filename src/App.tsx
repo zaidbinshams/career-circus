@@ -52,6 +52,7 @@ import {
 
 import { sampleApplications } from "./data/sampleApplications";
 import { formatCompensation } from "./utils/compensation";
+import { formatLabel } from "./utils/labels";
 import {
   countActivePayFilters,
   EMPTY_PAY_FILTER,
@@ -101,17 +102,6 @@ const sections: Record<
     label: "Off Campus",
     description: "Keep track of applications submitted independently.",
   },
-};
-
-const labels: Record<string, string> = {
-  oa: "OA",
-  ppt: "PPT",
-  "not-eligible": "Not eligible",
-  "not-applied": "Not applied",
-  "not-placed": "Not placed",
-  "full-time": "Full time",
-  "internship-plus-full-time": "Internship + full time",
-  nothing: "Nothing",
 };
 
 const DEFAULT_PREFERENCES: SectionPreferences = {
@@ -187,16 +177,6 @@ function savePreferences(preferences: SectionPreferences) {
   } catch {
     // Preferences remain usable during this session.
   }
-}
-
-function formatLabel(value: string | null): string {
-  if (value === null) return "Not set";
-  if (labels[value]) return labels[value];
-
-  return value
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
 }
 
 function formatDate(value: string): string {
@@ -694,18 +674,11 @@ function App() {
     };
   }
 
-  function openManualEntryForSkipped(section: ApplicationSection) {
-    setActiveSection(
-      visibleSections.includes(section)
-        ? section
-        : visibleSections[0] ?? "college-placement",
-    );
+  /** Adds one skipped spreadsheet row and keeps the import open. */
+  function handleAddSkippedRow(draft: ApplicationDraft): string[] | void {
+    const { errors } = handleImportApplications([draft]);
 
-    setShowImport(false);
-    setShowExport(false);
-    setShowAnalytics(false);
-    setEditingApplication(null);
-    setShowApplicationForm(true);
+    if (errors.length > 0) return errors;
   }
 
   function confirmDeleteApplication() {
@@ -1323,7 +1296,7 @@ function App() {
               availableSections={visibleSections}
               onImport={handleImportApplications}
               onCancel={() => setShowImport(false)}
-              onAddSkippedManually={openManualEntryForSkipped}
+              onAddSkippedRow={handleAddSkippedRow}
             />
           </div>
         </div>

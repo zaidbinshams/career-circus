@@ -11,10 +11,13 @@ import {
     type OffCampusStatus,
 } from "../types/application";
 import { validateApplicationDraft } from "./applicationValidation";
+import { roundAmount } from "./compensation";
+import { formatLabel } from "./labels";
 
 export type ImportField =
     | "companyName"
     | "role"
+    | "roleType"
     | "stipend"
     | "ctc"
     | "status"
@@ -27,7 +30,33 @@ export type CtcUnitChoice = "unconfirmed" | "annual" | "lpa";
 export type RoleTypeChoice = RoleType | "unconfirmed";
 export type CurrencyMode = "auto" | "fixed";
 
+/** A cell that Excel stores as a date, with the text Excel displays. */
+export class DateCell {
+    readonly text: string;
+
+    constructor(text: string) {
+        this.text = text;
+    }
+}
+
+/**
+ * The values that could be read from a row, even if the row as a whole
+ * cannot be imported. Null means the value needs the user's attention.
+ */
+export type ReadableRowValues = {
+    section: ApplicationSection;
+    companyName: string;
+    role: string;
+    roleType: RoleType | null;
+    currency: CurrencyCode;
+    stipend: Compensation | null;
+    ctc: Compensation | null;
+    status: string | null;
+    reachedStage: string | null;
+};
+
 export type ParsedImportRow = {
+    readable: ReadableRowValues;
     draft: ApplicationDraft | null;
     errors: string[];
     warnings: string[];
@@ -41,6 +70,7 @@ export type ParsedImportRow = {
 export const EMPTY_COLUMN_MAPPING: ColumnMapping = {
     companyName: null,
     role: null,
+    roleType: null,
     stipend: null,
     ctc: null,
     status: null,
@@ -65,6 +95,12 @@ export const IMPORT_FIELD_INFO: {
             label: "Role / job title",
             required: false,
             help: "Blank or unmapped roles are imported as TBD.",
+        },
+        {
+            field: "roleType",
+            label: "Role type",
+            required: false,
+            help: "Optional. Reads values such as Intern, FTE, Full-time or 6M + FTE. If blank or unreadable, it is inferred from stipend and CTC.",
         },
         {
             field: "stipend",
@@ -158,12 +194,9 @@ const UNIQUE_CURRENCY_SYMBOLS: Array<{
         { symbol: "د.إ", currency: "AED" },
     ];
 
-function textOf(value: unknown): string {
+export function textOf(value: unknown): string {
     if (value === null || value === undefined) return "";
-
-    if (value instanceof Date) {
-        return value.toISOString().slice(0, 10);
-    }
+    if (value instanceof DateCell) return value.text.trim();
 
     return String(value).trim();
 }
@@ -227,6 +260,16 @@ const HEADER_ALIASES: Record<ImportField, string[]> = {
         "profile",
         "job profile",
     ],
+    roleType: [
+        "role type",
+        "job type",
+        "employment type",
+        "offer type",
+        "opportunity type",
+        "position type",
+        "type of role",
+        "type of offer",
+    ],
     stipend: [
         "stipend",
         "monthly stipend",
@@ -288,30 +331,48 @@ export function suggestColumnMapping(
 
     const usedColumns = new Set<number>();
 
-    for (const fieldInfo of IMPORT_FIELD_INFO) {
-        const field = fieldInfo.field;
+    const matchField = (
+        field: ImportField,
+        matches: (header: string, alias: string) => boolean,
+    ) => {
+        if (result[field] !== null) return;
 
-        const aliases = HEADER_ALIASES[field]
-            .map(normalizeHeader)
-            .sort((a, b) => b.length - a.length);
+        const aliases = HEADER_ALIASES[field].map(normalizeHeader);
 
-        const matchedIndex = headers.findIndex((header, index) => {
-            if (usedColumns.has(index)) return false;
-
-            const normalized = normalizeHeader(header);
-
-            return aliases.some(
-                (alias) =>
-                    normalized === alias ||
-                    normalized.startsWith(`${alias} `) ||
-                    normalized.endsWith(` ${alias}`),
-            );
-        });
+        const matchedIndex = headers.findIndex(
+            (header, index) =>
+                !usedColumns.has(index) &&
+                aliases.some((alias) =>
+                    matches(normalizeHeader(header), alias),
+                ),
+        );
 
         if (matchedIndex !== -1) {
             result[field] = matchedIndex;
             usedColumns.add(matchedIndex);
         }
+    };
+
+    // Exact names go first, so "Role Type" is not taken by the Role field
+    // just because it starts with "Role".
+    for (const { field } of IMPORT_FIELD_INFO) {
+        matchField(field, (header, alias) => header === alias);
+    }
+
+    // Role type goes before role for the same reason, in case its header
+    // has extra words, such as "Role Type (Intern/FTE)".
+    const partialOrder: ImportField[] = [
+        "roleType",
+        ...IMPORT_FIELD_INFO.map((item) => item.field),
+    ];
+
+    for (const field of partialOrder) {
+        matchField(
+            field,
+            (header, alias) =>
+                header.startsWith(`${alias} `) ||
+                header.endsWith(` ${alias}`),
+        );
     }
 
     return result;
@@ -580,9 +641,33 @@ type CompensationParse = {
 };
 
 function parseNumericAmounts(value: string): number[] {
-    return (value.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((part) =>
+    return (value.match(NUMBER_PATTERN) ?? []).map((part) =>
         Number(part.replace(/,/g, "")),
     );
+}
+
+const NUMBER_PATTERN = /\d[\d,]*(?:\.\d+)?/g;
+
+/** Finds a minus sign directly before the first number, such as "₹-5000". */
+function startsWithNegativeNumber(value: string): boolean {
+    return /^[^\d]*[-−–—]\s*\d/.test(value);
+}
+
+/**
+ * Two numbers are only a range when something between them says so.
+ * This stops "12 LPA + 50k bonus" from being read as 12 to 50.
+ */
+function looksLikeRange(value: string): boolean {
+    const between = value.split(NUMBER_PATTERN)[1] ?? "";
+
+    return (
+        /[-−‐-—~/]|\b(?:to|and)\b/i.test(between) &&
+        !/\+|\bplus\b/i.test(between)
+    );
+}
+
+function cellSpecifiesCrores(value: string): boolean {
+    return /\d\s*(?:cr|crores?)\b/i.test(value);
 }
 
 function headerSpecifiesLpa(header: string): boolean {
@@ -688,6 +773,24 @@ function parseCompensation(
 
     const label = isCtc ? "CTC" : "Stipend";
 
+    if (rawValue instanceof DateCell) {
+        return invalidCompensation(
+            `${label} is stored as a date in the spreadsheet (shown as "${raw}"). Excel may have changed a range such as 12-15 into a date. Check this row and enter the amount again.`,
+        );
+    }
+
+    if (startsWithNegativeNumber(raw)) {
+        return invalidCompensation(
+            `${label} value "${raw}" has a minus sign before the number. Enter an amount of zero or more.`,
+        );
+    }
+
+    if (cellSpecifiesCrores(raw)) {
+        return invalidCompensation(
+            `${label} value "${raw}" is in crores, which is not supported. Enter it in lakhs, such as 120 LPA for 1.2 crore.`,
+        );
+    }
+
     const amounts = parseNumericAmounts(raw);
 
     if (amounts.length === 0) {
@@ -709,6 +812,23 @@ function parseCompensation(
     ) {
         return invalidCompensation(
             `${label} must be a valid non-negative amount.`,
+        );
+    }
+
+    if (amounts.length === 2 && !looksLikeRange(raw)) {
+        return invalidCompensation(
+            `${label} value "${raw}" contains two numbers but does not look like a range. Use a single amount or a range such as 10-15.`,
+        );
+    }
+
+    // A full amount under an LPA or KPM header would be multiplied again.
+    if (
+        ((lpaInHeader && !lpaInCell) ||
+            (thousandsInHeader && !thousandsInCell)) &&
+        amounts.some((amount) => amount >= 10000)
+    ) {
+        return invalidCompensation(
+            `The header "${sourceHeader}" indicates ${isCtc ? "LPA" : "thousands per month"}, but "${raw}" looks like a full amount. Correct the header or cell value before importing.`,
         );
     }
 
@@ -762,7 +882,9 @@ function parseCompensation(
         factor = 1000;
     }
 
-    const converted = amounts.map((amount) => amount * factor);
+    const converted = amounts.map((amount) =>
+        roundAmount(amount * factor),
+    );
 
     if (
         converted.some(
@@ -925,6 +1047,39 @@ function parseStage(
     };
 }
 
+/**
+ * Reads a role type column. Returns null for anything that is not fully
+ * understood, so that a value such as "Part-time" is never half-read.
+ */
+export function parseRoleType(value: unknown): RoleType | null {
+    let text = ` ${normalize(value).replace(/[-+&,()]/g, " ")} `;
+
+    // Removes every match and reports whether there was one.
+    const take = (pattern: RegExp): boolean => {
+        const next = text.replace(pattern, " ");
+        const found = next !== text;
+        text = next;
+
+        return found;
+    };
+
+    const fullTime = take(/\b(?:fte?|full ?time|permanent)\b/g);
+    const intern = take(/\bintern(?:s|ship|ships)?\b/g);
+    const duration = take(/\b\d+ ?(?:m|mo|mos|months?)\b/g);
+
+    take(/\b(?:and|plus|with|then|role|position|employee|summer|winter)\b/g);
+
+    // Any other word means the value was not fully understood.
+    if (text.trim() !== "") return null;
+
+    // "6M + FTE" means a six-month internship followed by a full-time role.
+    if (fullTime && (intern || duration)) return "internship-plus-full-time";
+    if (fullTime) return "full-time";
+    if (intern) return "internship";
+
+    return null;
+}
+
 function inferRoleType(
     mapping: ColumnMapping,
     stipendValue: unknown,
@@ -992,6 +1147,18 @@ function applicableCompensation(
     };
 }
 
+function hasPayText(value: unknown): boolean {
+    return textOf(value) !== "" && !isNotApplicable(value) && !isTbd(value);
+}
+
+function ignoredPayWarning(
+    label: string,
+    value: unknown,
+    roleType: RoleType,
+): string {
+    return `${label} "${textOf(value)}" was not imported because the role type is ${formatLabel(roleType)}.`;
+}
+
 export function parseImportRow(
     _sourceRow: number,
     cells: unknown[],
@@ -1040,6 +1207,15 @@ export function parseImportRow(
     const rawStipend = mappedValue("stipend");
     const rawCtc = mappedValue("ctc");
 
+    const roleTypeText = textOf(mappedValue("roleType"));
+    const columnRoleType = parseRoleType(roleTypeText);
+
+    if (roleTypeText && columnRoleType === null) {
+        warnings.push(
+            `Role type "${roleTypeText}" was not recognized, so it was inferred from stipend and CTC instead.`,
+        );
+    }
+
     const inferredRoleType = inferRoleType(
         mapping,
         rawStipend,
@@ -1049,7 +1225,7 @@ export function parseImportRow(
     const roleType =
         roleTypeChoice !== "unconfirmed"
             ? roleTypeChoice
-            : inferredRoleType;
+            : columnRoleType ?? inferredRoleType;
 
     const needsRoleTypeConfirmation = roleType === null;
 
@@ -1069,13 +1245,30 @@ export function parseImportRow(
         mappedHeader("ctc"),
     );
 
-    errors.push(...stipendParse.errors, ...ctcParse.errors);
-    warnings.push(...stipendParse.warnings, ...ctcParse.warnings);
+    const usesStipend = roleType !== "full-time";
+    const usesCtc = roleType !== "internship";
+
+    // Problems only matter for the pay fields this role type uses.
+    if (usesStipend) {
+        errors.push(...stipendParse.errors);
+        warnings.push(...stipendParse.warnings);
+    } else if (hasPayText(rawStipend)) {
+        warnings.push(ignoredPayWarning("Stipend", rawStipend, "full-time"));
+    }
+
+    if (usesCtc) {
+        errors.push(...ctcParse.errors);
+        warnings.push(...ctcParse.warnings);
+    } else if (hasPayText(rawCtc)) {
+        warnings.push(ignoredPayWarning("CTC", rawCtc, "internship"));
+    }
 
     const needsCtcUnitConfirmation =
-        ctcParse.needsUnitConfirmation;
+        usesCtc && ctcParse.needsUnitConfirmation;
 
-    const ambiguousCtcValue = ctcParse.ambiguousValue;
+    const ambiguousCtcValue = needsCtcUnitConfirmation
+        ? ctcParse.ambiguousValue
+        : null;
 
     const currencyResolution = resolveCurrency(
         mappedValue("currency"),
@@ -1209,6 +1402,17 @@ export function parseImportRow(
     }
 
     return {
+        readable: {
+            section,
+            companyName,
+            role,
+            roleType,
+            currency: currencyResolution.currency,
+            stipend: usesStipend ? stipendParse.value : null,
+            ctc: usesCtc ? ctcParse.value : null,
+            status: status.value,
+            reachedStage: stage.value,
+        },
         draft,
         errors,
         warnings,

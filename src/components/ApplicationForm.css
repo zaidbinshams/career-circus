@@ -345,3 +345,26 @@
         background: var(--cc-surface);
     }
 }
+
+/* Explains why a skipped spreadsheet row needs attention */
+
+.form-notice {
+    margin-bottom: 20px;
+    padding: 12px 14px;
+    border: 1px solid var(--cc-border);
+    border-radius: 8px;
+    background: var(--cc-surface-alt);
+    color: var(--cc-text);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.form-notice p {
+    margin: 0;
+    font-weight: 600;
+}
+
+.form-notice ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+}

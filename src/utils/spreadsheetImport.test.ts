@@ -6,8 +6,10 @@ import type {
 } from "../types/application";
 
 import {
+    DateCell,
     EMPTY_COLUMN_MAPPING,
     parseImportRow,
+    parseRoleType,
     suggestColumnMapping,
     type ColumnMapping,
     type CtcUnitChoice,
@@ -822,5 +824,197 @@ describe("spreadsheet import: role type and optional fields", () => {
 
         expect(result.errors.length).toBeGreaterThan(0);
         expect(result.draft).toBeNull();
+    });
+});
+describe("spreadsheet import: role type column", () => {
+    it("maps a role type column without confusing it with the role", () => {
+        for (const headers of [
+            ["Company", "Role Type", "Role"],
+            ["Company", "Role Type (Intern/FTE)", "Role"],
+        ]) {
+            const result = suggestColumnMapping(headers);
+
+            expect(result.roleType).toBe(1);
+            expect(result.role).toBe(2);
+        }
+
+        expect(
+            suggestColumnMapping(["Company", "Role Type"]).role,
+        ).toBeNull();
+    });
+
+    it.each([
+        ["Intern", "internship"],
+        ["Internship", "internship"],
+        ["Summer Intern", "internship"],
+        ["6 month internship", "internship"],
+        ["FTE", "full-time"],
+        ["Full-time", "full-time"],
+        ["full time", "full-time"],
+        ["Fulltime", "full-time"],
+        ["Intern + FTE", "internship-plus-full-time"],
+        ["6M + FTE", "internship-plus-full-time"],
+        ["6 months + Full-time", "internship-plus-full-time"],
+        ["Internship and full time", "internship-plus-full-time"],
+        ["Intern/FTE", "internship-plus-full-time"],
+    ])("reads %s", (text, expected) => {
+        expect(parseRoleType(text)).toBe(expected);
+    });
+
+    it.each(["", "Part-time", "Contract", "6M", "Not full-time", "Intern + PPO"])(
+        "does not guess what %s means",
+        (text) => {
+            expect(parseRoleType(text)).toBeNull();
+        },
+    );
+
+    const withRoleType = mapping({ roleType: 7 });
+
+    it("uses the column instead of the guess", () => {
+        const result = parse(
+            ["Acme", "SDE", "20000", "", "", "", "", "Intern"],
+            withRoleType,
+        );
+
+        expect(result.draft?.roleType).toBe("internship");
+        expect(result.draft?.ctc).toBeNull();
+    });
+
+    it("treats a blank amount as TBD", () => {
+        const result = parse(
+            ["Acme", "SDE", "", "", "", "", "", "Intern + FTE"],
+            withRoleType,
+        );
+
+        expect(result.draft?.stipend).toEqual({ kind: "tbd" });
+        expect(result.draft?.ctc).toEqual({ kind: "tbd" });
+    });
+
+    it("keeps the guess when the column is blank or unreadable", () => {
+        const blank = parse(
+            ["Acme", "SDE", "20000", "NA", "", "", "", ""],
+            withRoleType,
+        );
+        const unreadable = parse(
+            ["Acme", "SDE", "20000", "NA", "", "", "", "Contract"],
+            withRoleType,
+        );
+
+        expect(blank.draft?.roleType).toBe("internship");
+        expect(unreadable.draft?.roleType).toBe("internship");
+        expect(unreadable.warnings.join(" ")).toContain("Contract");
+    });
+
+    it("warns when an amount does not apply to the role type", () => {
+        const result = parse(
+            ["Acme", "SDE", "20000", "12", "", "", "", "Intern"],
+            withRoleType,
+        );
+
+        expect(result.needsCtcUnitConfirmation).toBe(false);
+        expect(result.draft?.ctc).toBeNull();
+        expect(result.warnings.join(" ")).toContain('CTC "12"');
+    });
+});
+
+describe("spreadsheet import: amounts that must not be guessed", () => {
+    const LPA_HEADERS = ["", "", "Stipend (KPM)", "CTC (LPA)"];
+
+    function errorsFor(stipend: unknown, ctc: unknown, headers: string[] = []) {
+        const result = parse(
+            ["Acme", "SDE", stipend, ctc],
+            mapping(),
+            "college-placement",
+            "unconfirmed",
+            "unconfirmed",
+            headers,
+        );
+
+        expect(result.draft).toBeNull();
+
+        return result.errors.join(" ");
+    }
+
+    it("asks the user to check a cell stored as a date", () => {
+        const errors = errorsFor("NA", new DateCell("15-Dec"), LPA_HEADERS);
+
+        expect(errors).toContain("stored as a date");
+        expect(errors).toContain("15-Dec");
+    });
+
+    it("rejects negative amounts", () => {
+        expect(errorsFor("-5000", "NA")).toContain("minus sign");
+        expect(errorsFor("₹ -5000", "NA")).toContain("minus sign");
+    });
+
+    it("rejects two numbers that are not a range", () => {
+        expect(errorsFor("NA", "12 LPA + 50k bonus")).toContain(
+            "does not look like a range",
+        );
+    });
+
+    it("rejects crores", () => {
+        expect(errorsFor("NA", "1.2 Cr")).toContain("crores");
+    });
+
+    it("rejects full amounts under an LPA or KPM header", () => {
+        expect(errorsFor("NA", "1200000", LPA_HEADERS)).toContain(
+            "looks like a full amount",
+        );
+        expect(errorsFor("20000", "NA", LPA_HEADERS)).toContain(
+            "looks like a full amount",
+        );
+    });
+
+    it.each(["12-15", "12 – 15", "12 to 15", "₹12 LPA - ₹15 LPA"])(
+        "still reads %s as a range",
+        (ctc) => {
+            const result = parse(
+                ["Acme", "SDE", "NA", ctc],
+                mapping(),
+                "college-placement",
+                "unconfirmed",
+                "unconfirmed",
+                LPA_HEADERS,
+            );
+
+            expect(result.draft?.ctc).toEqual({
+                kind: "range",
+                min: 1200000,
+                max: 1500000,
+            });
+        },
+    );
+
+    it("does not store decimal rounding errors", () => {
+        const result = parse(["Acme", "SDE", "NA", "4.35 LPA"]);
+
+        expect(result.draft?.ctc).toEqual({ kind: "fixed", amount: 435000 });
+    });
+});
+
+describe("spreadsheet import: readable values of a skipped row", () => {
+    it("keeps the good values and leaves the bad ones empty", () => {
+        const result = parse([
+            "Acme",
+            "SDE",
+            "20000",
+            "lots",
+            "Rejected",
+            "Final boss",
+        ]);
+
+        expect(result.draft).toBeNull();
+        expect(result.readable).toEqual({
+            section: "college-placement",
+            companyName: "Acme",
+            role: "SDE",
+            roleType: "internship-plus-full-time",
+            currency: "INR",
+            stipend: { kind: "fixed", amount: 20000 },
+            ctc: null,
+            status: "not-placed",
+            reachedStage: null,
+        });
     });
 });
