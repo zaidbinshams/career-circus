@@ -4,7 +4,7 @@ Keep track of every job and internship you apply to: how far you got, what it
 pays and what happened. It is free, needs no account, and your data stays in
 your own browser.
 
-**Live site:** not deployed yet
+**Live site:** <https://careercircus.pages.dev/>
 
 ![The applications list, with totals, filters and a table](docs/screenshots/applications.png)
 
