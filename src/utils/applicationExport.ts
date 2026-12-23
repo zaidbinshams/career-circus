@@ -6,6 +6,8 @@ import type {
     Compensation,
 } from "../types/application";
 
+import { formatLabel } from "./labels";
+
 export const APPLICATION_EXPORT_HEADERS = [
     "Company Name",
     "Role",
@@ -25,28 +27,6 @@ const SECTION_LABELS: Record<ApplicationSection, string> = {
     "college-placement": "College Placements",
     "off-campus": "Off Campus",
 };
-
-function formatLabel(value: string | null): string {
-    if (value === null) return "";
-
-    const labels: Record<string, string> = {
-        oa: "OA",
-        ppt: "PPT",
-        "not-eligible": "Not eligible",
-        "not-applied": "Not applied",
-        "not-placed": "Not placed",
-        "full-time": "Full-time",
-        "internship-plus-full-time": "Internship + full-time",
-        nothing: "Nothing",
-    };
-
-    if (labels[value]) return labels[value];
-
-    return value
-        .split("-")
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(" ");
-}
 
 function compensationForExport(
     compensation: Compensation | null,
@@ -75,8 +55,10 @@ export function applicationToExportRow(
         compensationForExport(application.stipend),
         compensationForExport(application.ctc),
         application.currency,
-        formatLabel(application.status),
-        formatLabel(application.reachedStage),
+        application.status === null ? "" : formatLabel(application.status),
+        application.reachedStage === null
+            ? ""
+            : formatLabel(application.reachedStage),
         application.createdAt,
     ];
 }

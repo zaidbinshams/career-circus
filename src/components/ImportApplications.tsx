@@ -37,6 +37,7 @@ import {
 } from "../utils/spreadsheetImport";
 
 import ApplicationForm from "./ApplicationForm";
+import Modal from "./Modal";
 
 import "./ImportApplications.css";
 
@@ -732,34 +733,17 @@ export default function ImportApplications({
         });
     }
 
-    if (summary && rowBeingAdded) {
-        const { sourceRow, values, reasons } = rowBeingAdded;
+    function addSkippedRow(draft: ApplicationDraft): string[] | void {
+        if (!rowBeingAdded) return;
 
-        return (
-            <div className="import-skipped-form">
-                <ApplicationForm
-                    key={sourceRow}
-                    initialSection={values.section}
-                    initialValues={values}
-                    notice={{
-                        title: `Spreadsheet row ${sourceRow} was not imported`,
-                        messages: reasons,
-                    }}
-                    availableSections={availableSections}
-                    onSubmit={(draft) => {
-                        const errors = onAddSkippedRow(draft);
+        const errors = onAddSkippedRow(draft);
 
-                        if (errors && errors.length > 0) return errors;
+        if (errors && errors.length > 0) return errors;
 
-                        setAddedRows((current) =>
-                            new Set(current).add(sourceRow),
-                        );
-                        setRowBeingAdded(null);
-                    }}
-                    onCancel={() => setRowBeingAdded(null)}
-                />
-            </div>
+        setAddedRows((current) =>
+            new Set(current).add(rowBeingAdded.sourceRow),
         );
+        setRowBeingAdded(null);
     }
 
     if (summary) {
@@ -946,6 +930,27 @@ export default function ImportApplications({
                         Done
                     </button>
                 </footer>
+
+                {rowBeingAdded && (
+                    <Modal
+                        label={`Add spreadsheet row ${rowBeingAdded.sourceRow}`}
+                        onClose={() => setRowBeingAdded(null)}
+                    >
+                        <div className="modal-dialog">
+                            <ApplicationForm
+                                initialSection={rowBeingAdded.values.section}
+                                initialValues={rowBeingAdded.values}
+                                notice={{
+                                    title: `Spreadsheet row ${rowBeingAdded.sourceRow} was not imported`,
+                                    messages: rowBeingAdded.reasons,
+                                }}
+                                availableSections={availableSections}
+                                onSubmit={addSkippedRow}
+                                onCancel={() => setRowBeingAdded(null)}
+                            />
+                        </div>
+                    </Modal>
+                )}
             </section>
         );
     }

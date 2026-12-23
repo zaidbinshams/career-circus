@@ -106,7 +106,7 @@
 
 .form-field input::placeholder {
     color: var(--cc-muted);
-    opacity: 0.85;
+    opacity: 1;
 }
 
 .form-field input:focus,

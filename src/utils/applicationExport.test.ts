@@ -70,7 +70,7 @@ describe("application export rows", () => {
         expect(rows[2]).toEqual([
             "Example Technologies",
             "Software Engineer",
-            "Full-time",
+            "Full time",
             "Off Campus",
             "NA",
             800000,

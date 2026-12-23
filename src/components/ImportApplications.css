@@ -474,16 +474,6 @@
     list-style: none;
 }
 
-/* One skipped row, opened in the normal application form */
-.import-skipped-form {
-    display: flex;
-    justify-content: center;
-}
-
-.import-skipped-form .application-form {
-    max-width: 720px;
-}
-
 .import-skipped-list li {
     display: flex;
     align-items: center;

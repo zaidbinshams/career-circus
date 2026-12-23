@@ -60,10 +60,10 @@ const STAGE_OPTIONS = [
 
 const ROLE_OPTIONS = [
     { key: "internship", label: "Internship" },
-    { key: "full-time", label: "Full-time" },
+    { key: "full-time", label: "Full time" },
     {
         key: "internship-plus-full-time",
-        label: "Internship + full-time",
+        label: "Internship + full time",
     },
 ] as const;
 

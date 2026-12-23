@@ -32,7 +32,7 @@
   --cc-surface-active: #5F4B61;
   --cc-border: #5F4B61;
   --cc-text: #FFF1FF;
-  --cc-muted: #B9A2BB;
+  --cc-muted: #D3C1D5;
   --cc-icon: #B9A2BB;
   --cc-accent: #EAD2EC;
   --cc-accent-hover: #F0D8F2;
@@ -711,6 +711,18 @@ select:focus-visible {
   font-weight: 600;
 }
 
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 18px;
+}
+
+.empty-state-actions .button--secondary {
+  margin-top: 0;
+}
+
 .empty-state p {
   margin: 8px 0 0;
   color: var(--cc-muted);
@@ -1153,7 +1165,6 @@ select:focus-visible {
 
 .preferences-popover {
   position: absolute;
-  top: calc(100% + 8px);
   right: clamp(12px, 3vw, 46px);
   z-index: 50;
   display: flex;
@@ -1277,18 +1288,6 @@ select:focus-visible {
 
 /* Application form modal */
 
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  overflow-y: auto;
-  background: rgb(27 5 28 / 76%);
-}
-
 .modal-dialog {
   width: min(100%, 720px);
   max-height: 100%;
@@ -1325,11 +1324,6 @@ select:focus-visible {
 }
 
 @media (max-width: 560px) {
-  .modal-backdrop {
-    align-items: flex-start;
-    padding: 12px;
-  }
-
   .modal-dialog {
     margin: auto 0;
   }
@@ -1502,5 +1496,78 @@ select:focus-visible {
   .modal-dialog.import-modal {
     width: 100%;
     max-height: 94vh;
+  }
+}
+
+
+/* Sample data */
+
+.sample-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 22px;
+  padding: 12px 14px;
+  border: 1px dashed var(--cc-border);
+  border-radius: 8px;
+  background: var(--cc-surface-alt);
+  color: var(--cc-text);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.sample-notice p {
+  margin: 0;
+}
+
+.sample-notice .button {
+  margin-top: 0;
+}
+
+.sample-badge {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 1px 6px;
+  border: 1px dashed currentColor;
+  border-radius: 5px;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  vertical-align: 1px;
+}
+
+
+/* Focus moves here when the button that opened a dialog no longer exists. */
+
+.main-area:focus {
+  outline: none;
+}
+
+
+/* Phones: all five menu items share the width instead of scrolling. */
+
+@media (max-width: 640px) {
+  .sidebar-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    overflow: visible;
+  }
+
+  .nav-item {
+    min-height: 50px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    padding: 0 2px;
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 350px) {
+  .nav-item {
+    font-size: 9px;
   }
 }

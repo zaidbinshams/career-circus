@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import {
   Award,
   BarChart3,
@@ -50,7 +50,11 @@ import {
   saveApplications,
 } from "./utils/applicationStorage";
 
-import { sampleApplications } from "./data/sampleApplications";
+import {
+  createSampleApplications,
+  isSampleApplication,
+} from "./data/sampleApplications";
+import { useMediaQuery } from "./hooks/useMediaQuery";
 import { formatCompensation } from "./utils/compensation";
 import { formatLabel } from "./utils/labels";
 import {
@@ -68,6 +72,7 @@ import ImportApplications, {
 import ExportApplications from "./components/ExportApplications";
 import AnalyticsDashboard from "./components/AnalyticsDashboard";
 import PayFilterFields from "./components/PayFilterFields";
+import Modal from "./components/Modal";
 
 import "./App.css";
 
@@ -117,6 +122,16 @@ function readSavedTheme(): ThemeMode {
       : "light";
   } catch {
     return "light";
+  }
+}
+
+function readSavedView(): ViewMode {
+  try {
+    return localStorage.getItem("career-circus-view") === "grid"
+      ? "grid"
+      : "list";
+  } catch {
+    return "list";
   }
 }
 
@@ -230,10 +245,19 @@ function MetricCard({
   );
 }
 
+function SampleBadge({ application }: { application: Application }) {
+  if (!isSampleApplication(application)) return null;
+
+  return <span className="sample-badge">Sample</span>;
+}
+
 function CompanyCell({ application }: { application: Application }) {
   return (
     <div className="company-cell">
-      <span className="company-name">{application.companyName}</span>
+      <span className="company-name">
+        {application.companyName}
+        <SampleBadge application={application} />
+      </span>
       <span className="role-name">{application.role}</span>
     </div>
   );
@@ -286,7 +310,10 @@ function ApplicationCard({
     <article className="application-card">
       <div className="application-card-heading">
         <div>
-          <h3>{application.companyName}</h3>
+          <h3>
+            {application.companyName}
+            <SampleBadge application={application} />
+          </h3>
           <p className="role-name">{application.role}</p>
         </div>
         <time className="added-date" dateTime={application.createdAt}>
@@ -347,7 +374,7 @@ function App() {
     useState<SectionPreferences>(readPreferences);
 
   const [applications, setApplications] = useState<Application[]>(
-    () => loadApplications(sampleApplications),
+    () => loadApplications([]),
   );
 
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
@@ -356,6 +383,7 @@ function App() {
     useState<ApplicationSection>(() => preferences.defaultSection);
 
   const [showPreferences, setShowPreferences] = useState(false);
+  const [preferencesTop, setPreferencesTop] = useState(0);
   const [showApplicationForm, setShowApplicationForm] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showExport, setShowExport] = useState(false);
@@ -376,7 +404,11 @@ function App() {
     useState<PayFilterInput>(EMPTY_PAY_FILTER);
   const [showFilters, setShowFilters] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("date-desc");
-  const [view, setView] = useState<ViewMode>("list");
+  const [view, setView] = useState<ViewMode>(readSavedView);
+
+  // The table is too wide for a phone, so phones always use cards.
+  // Keep this width the same as the phone menu in App.css.
+  const isPhone = useMediaQuery("(max-width: 640px)");
 
   useEffect(() => {
     const saved = saveApplications(applications);
@@ -516,6 +548,29 @@ function App() {
     }
   }
 
+  function changeView(nextView: ViewMode) {
+    setView(nextView);
+
+    try {
+      localStorage.setItem("career-circus-view", nextView);
+    } catch {
+      // The view remains usable during this session.
+    }
+  }
+
+  function addSampleApplications() {
+    setApplications((current) => [
+      ...current.filter((application) => !isSampleApplication(application)),
+      ...createSampleApplications(visibleSections),
+    ]);
+  }
+
+  function removeSampleApplications() {
+    setApplications((current) =>
+      current.filter((application) => !isSampleApplication(application)),
+    );
+  }
+
   function changeSection(section: ApplicationSection) {
     setActiveSection(section);
     clearFilterFields();
@@ -603,6 +658,14 @@ function App() {
     setShowImport(false);
     setShowExport(false);
     setShowAnalytics(true);
+  }
+
+  function openPreferences(event: MouseEvent<HTMLButtonElement>) {
+    // Place the panel just below the page header.
+    const header = event.currentTarget.closest("header");
+
+    setPreferencesTop((header?.getBoundingClientRect().bottom ?? 0) + 8);
+    setShowPreferences(true);
   }
 
   function openEditForm(application: Application) {
@@ -765,92 +828,16 @@ function App() {
             className={`nav-item ${showPreferences ? "nav-item--active" : ""
               }`}
             type="button"
-            aria-expanded={showPreferences}
-            onClick={() => {
-              setShowImport(false);
-              setShowExport(false);
-              setShowAnalytics(false);
-              setShowPreferences((current) => !current);
-            }}
+            aria-haspopup="dialog"
+            onClick={openPreferences}
           >
             <Settings size={18} />
             <span>Preferences</span>
           </button>
         </nav>
-
-        {showPreferences && (
-          <section
-            className="preferences-popover"
-            role="dialog"
-            aria-label="Dashboard preferences"
-          >
-            <div className="preferences-heading">
-              <div>
-                <h2>Preferences</h2>
-                <p>Choose which sections appear on your dashboard.</p>
-              </div>
-              <button
-                type="button"
-                className="preferences-close"
-                onClick={() => setShowPreferences(false)}
-                aria-label="Close preferences"
-              >
-                <X size={17} />
-              </button>
-            </div>
-
-            <label className="preference-option">
-              <input
-                type="checkbox"
-                checked={preferences.showCollegePlacements}
-                disabled={!preferences.showOffCampus}
-                onChange={(event) =>
-                  updateSectionVisibility(
-                    "college-placement",
-                    event.target.checked,
-                  )
-                }
-              />
-              <span>Show College Placements</span>
-            </label>
-
-            <label className="preference-option">
-              <input
-                type="checkbox"
-                checked={preferences.showOffCampus}
-                disabled={!preferences.showCollegePlacements}
-                onChange={(event) =>
-                  updateSectionVisibility(
-                    "off-campus",
-                    event.target.checked,
-                  )
-                }
-              />
-              <span>Show Off Campus</span>
-            </label>
-
-            <label className="default-section-field">
-              <span>Default section on launch</span>
-              <select
-                value={preferences.defaultSection}
-                onChange={(event) =>
-                  updateDefaultSection(
-                    event.target.value as ApplicationSection,
-                  )
-                }
-              >
-                {visibleSections.map((section) => (
-                  <option key={section} value={section}>
-                    {sections[section].label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </section>
-        )}
       </header>
 
-      <main className="main-area" id="main-content">
+      <main className="main-area" id="main-content" tabIndex={-1}>
         <header className="page-heading">
           <div>
             <p className="eyebrow">YOUR DASHBOARD</p>
@@ -901,6 +888,22 @@ function App() {
             )}
           </div>
         </header>
+
+        {applications.some(isSampleApplication) && (
+          <div className="sample-notice">
+            <p>
+              <strong>You are looking at sample data.</strong> These companies
+              are made up. Removing them will not affect your own entries.
+            </p>
+            <button
+              className="button button--secondary"
+              type="button"
+              onClick={removeSampleApplications}
+            >
+              Remove sample data
+            </button>
+          </div>
+        )}
 
         {showAnalytics ? (
           <AnalyticsDashboard applications={applications} />
@@ -1083,32 +1086,34 @@ function App() {
                   </select>
                 </label>
 
-                <div
-                  className="view-switch"
-                  aria-label="Application view"
-                >
-                  <button
-                    type="button"
-                    className={`view-button ${view === "list" ? "view-button--active" : ""
-                      }`}
-                    aria-label="List view"
-                    aria-pressed={view === "list"}
-                    onClick={() => setView("list")}
+                {!isPhone && (
+                  <div
+                    className="view-switch"
+                    aria-label="Application view"
                   >
-                    <List size={17} />
-                  </button>
+                    <button
+                      type="button"
+                      className={`view-button ${view === "list" ? "view-button--active" : ""
+                        }`}
+                      aria-label="List view"
+                      aria-pressed={view === "list"}
+                      onClick={() => changeView("list")}
+                    >
+                      <List size={17} />
+                    </button>
 
-                  <button
-                    type="button"
-                    className={`view-button ${view === "grid" ? "view-button--active" : ""
-                      }`}
-                    aria-label="Grid view"
-                    aria-pressed={view === "grid"}
-                    onClick={() => setView("grid")}
-                  >
-                    <Grid2X2 size={16} />
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      className={`view-button ${view === "grid" ? "view-button--active" : ""
+                        }`}
+                      aria-label="Grid view"
+                      aria-pressed={view === "grid"}
+                      onClick={() => changeView("grid")}
+                    >
+                      <Grid2X2 size={16} />
+                    </button>
+                  </div>
+                )}
               </div>
 
               {hasActiveFilters && (
@@ -1135,9 +1140,38 @@ function App() {
                   </h3>
                   <p>
                     {sectionApplications.length === 0
-                      ? "Applications you add will appear here."
+                      ? "Track every company you apply to, how far you got and what it pays. Everything stays in this browser."
                       : "Try changing your search or filters."}
                   </p>
+                  {sectionApplications.length === 0 && (
+                    <div className="empty-state-actions">
+                      <button
+                        className="button button--primary"
+                        type="button"
+                        onClick={openAddForm}
+                      >
+                        <Plus size={16} />
+                        Add application
+                      </button>
+                      <button
+                        className="button button--secondary"
+                        type="button"
+                        onClick={openImport}
+                      >
+                        <Upload size={16} />
+                        Import spreadsheet
+                      </button>
+                      {applications.length === 0 && (
+                        <button
+                          className="button button--secondary"
+                          type="button"
+                          onClick={addSampleApplications}
+                        >
+                          Try sample data
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {hasActiveFilters && (
                     <button
                       className="button button--secondary"
@@ -1148,7 +1182,7 @@ function App() {
                     </button>
                   )}
                 </div>
-              ) : view === "list" ? (
+              ) : view === "list" && !isPhone ? (
                 <div className="table-scroll">
                   <table className="applications-table">
                     <thead>
@@ -1247,23 +1281,88 @@ function App() {
         )}
       </main>
 
-      {showApplicationForm && (
-        <div
-          className="modal-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              closeApplicationForm();
-            }
-          }}
+      {showPreferences && (
+        <Modal
+          label="Dashboard preferences"
+          transparent
+          onClose={() => setShowPreferences(false)}
         >
-          <div
-            className="modal-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label={
-              editingApplication ? "Edit application" : "Add application"
-            }
+          <section
+            className="preferences-popover"
+            style={{ top: preferencesTop }}
           >
+            <div className="preferences-heading">
+              <div>
+                <h2>Preferences</h2>
+                <p>Choose which sections appear on your dashboard.</p>
+              </div>
+              <button
+                type="button"
+                className="preferences-close"
+                onClick={() => setShowPreferences(false)}
+                aria-label="Close preferences"
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            <label className="preference-option">
+              <input
+                type="checkbox"
+                checked={preferences.showCollegePlacements}
+                disabled={!preferences.showOffCampus}
+                onChange={(event) =>
+                  updateSectionVisibility(
+                    "college-placement",
+                    event.target.checked,
+                  )
+                }
+              />
+              <span>Show College Placements</span>
+            </label>
+
+            <label className="preference-option">
+              <input
+                type="checkbox"
+                checked={preferences.showOffCampus}
+                disabled={!preferences.showCollegePlacements}
+                onChange={(event) =>
+                  updateSectionVisibility(
+                    "off-campus",
+                    event.target.checked,
+                  )
+                }
+              />
+              <span>Show Off Campus</span>
+            </label>
+
+            <label className="default-section-field">
+              <span>Default section on launch</span>
+              <select
+                value={preferences.defaultSection}
+                onChange={(event) =>
+                  updateDefaultSection(
+                    event.target.value as ApplicationSection,
+                  )
+                }
+              >
+                {visibleSections.map((section) => (
+                  <option key={section} value={section}>
+                    {sections[section].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </section>
+        </Modal>
+      )}
+
+      {showApplicationForm && (
+        <Modal
+          label={editingApplication ? "Edit application" : "Add application"}
+          onClose={closeApplicationForm}
+        >
+          <div className="modal-dialog">
             <ApplicationForm
               key={editingApplication?.id ?? "new-application"}
               initialSection={activeSection}
@@ -1273,24 +1372,15 @@ function App() {
               onCancel={closeApplicationForm}
             />
           </div>
-        </div>
+        </Modal>
       )}
 
       {showImport && (
-        <div
-          className="modal-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setShowImport(false);
-            }
-          }}
+        <Modal
+          label="Import applications"
+          onClose={() => setShowImport(false)}
         >
-          <div
-            className="modal-dialog import-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Import applications"
-          >
+          <div className="modal-dialog import-modal">
             <ImportApplications
               initialSection={activeSection}
               availableSections={visibleSections}
@@ -1299,49 +1389,32 @@ function App() {
               onAddSkippedRow={handleAddSkippedRow}
             />
           </div>
-        </div>
+        </Modal>
       )}
 
       {showExport && (
-        <div
-          className="modal-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setShowExport(false);
-            }
-          }}
+        <Modal
+          label="Export applications"
+          onClose={() => setShowExport(false)}
         >
-          <div
-            className="modal-dialog export-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Export applications"
-          >
+          <div className="modal-dialog export-modal">
             <ExportApplications
               applications={applications}
               initialSection={activeSection}
               onCancel={() => setShowExport(false)}
             />
           </div>
-        </div>
+        </Modal>
       )}
 
       {applicationToDelete && (
-        <div
-          className="modal-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setApplicationToDelete(null);
-            }
-          }}
+        <Modal
+          role="alertdialog"
+          labelledBy="delete-dialog-title"
+          describedBy="delete-dialog-description"
+          onClose={() => setApplicationToDelete(null)}
         >
-          <section
-            className="confirm-dialog"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="delete-dialog-title"
-            aria-describedby="delete-dialog-description"
-          >
+          <section className="confirm-dialog">
             <div className="confirm-dialog__icon">
               <Trash2 size={22} />
             </div>
@@ -1356,6 +1429,7 @@ function App() {
             <div className="confirm-dialog__actions">
               <button
                 type="button"
+                data-autofocus
                 className="button button--secondary"
                 onClick={() => setApplicationToDelete(null)}
               >
@@ -1370,7 +1444,7 @@ function App() {
               </button>
             </div>
           </section>
-        </div>
+        </Modal>
       )}
     </div>
   );

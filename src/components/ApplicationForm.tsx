@@ -559,7 +559,7 @@ export default function ApplicationForm({
                 <label className="form-field">
                     <span>Company name</span>
                     <input
-                        autoFocus
+                        data-autofocus
                         required
                         type="text"
                         value={companyName}
